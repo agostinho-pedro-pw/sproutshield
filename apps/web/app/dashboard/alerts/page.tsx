@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, Alert } from "@/lib/api";
+import { api, Alert, Family } from "@/lib/api";
 
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -10,14 +10,19 @@ export default function AlertsPage() {
 
   useEffect(() => {
     async function load() {
-      const familyId = localStorage.getItem("sproutshield_family_id");
-      if (!familyId) {
-        setLoading(false);
-        return;
-      }
       try {
-        const data = await api.listAlerts(familyId);
-        setAlerts(data);
+        let familyId = localStorage.getItem("sproutshield_family_id");
+        if (!familyId) {
+          const families: Family[] = await api.listFamilies();
+          if (families.length > 0) {
+            familyId = families[0].id;
+            localStorage.setItem("sproutshield_family_id", familyId);
+          }
+        }
+        if (familyId) {
+          const data = await api.listAlerts(familyId);
+          setAlerts(data);
+        }
       } catch (err: any) {
         setError(err.message);
       } finally {

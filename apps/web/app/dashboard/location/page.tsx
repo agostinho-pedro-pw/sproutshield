@@ -19,12 +19,19 @@ export default function LocationPage() {
 
   useEffect(() => {
     async function load() {
-      const familyId = localStorage.getItem("sproutshield_family_id");
-      if (!familyId) {
-        setLoading(false);
-        return;
-      }
       try {
+        let familyId = localStorage.getItem("sproutshield_family_id");
+        if (!familyId) {
+          const families: Family[] = await api.listFamilies();
+          if (families.length > 0) {
+            familyId = families[0].id;
+            localStorage.setItem("sproutshield_family_id", familyId);
+          }
+        }
+        if (!familyId) {
+          setLoading(false);
+          return;
+        }
         const fam = await api.getFamily(familyId);
         setFamily(fam);
         const locs: LocationInfo[] = [];

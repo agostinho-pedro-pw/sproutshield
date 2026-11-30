@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { api, PolicyRule } from "@/lib/api";
+import { api, Family, PolicyRule } from "@/lib/api";
 
 export default function PolicyPage() {
   const { deviceId } = useParams() as { deviceId: string };
@@ -19,7 +19,14 @@ export default function PolicyPage() {
       try {
         const policy = await api.getDevicePolicy(deviceId);
         setRules(policy.rules || []);
-        const familyId = localStorage.getItem("sproutshield_family_id");
+        let familyId = localStorage.getItem("sproutshield_family_id");
+        if (!familyId) {
+          const families: Family[] = await api.listFamilies();
+          if (families.length > 0) {
+            familyId = families[0].id;
+            localStorage.setItem("sproutshield_family_id", familyId);
+          }
+        }
         if (familyId) {
           const family = await api.getFamily(familyId);
           const device = family.devices.find((d: { id: string; name: string }) => d.id === deviceId);
