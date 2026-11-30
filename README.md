@@ -32,6 +32,10 @@ Other profiles:
 
 See [docs/SETUP.md](./docs/SETUP.md) for details.
 
+## 📱 Test on a real Android device
+
+See [docs/REAL_DEVICE_TEST.md](./docs/REAL_DEVICE_TEST.md) for a step-by-step guide to register, pair, block apps, and view alerts end-to-end.
+
 ## 🌐 Hosting options
 
 SproutShield is designed to be easy to self-host, but not every parent has a home server.

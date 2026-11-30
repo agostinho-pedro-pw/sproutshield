@@ -20,6 +20,14 @@ Then open:
 - Dashboard: http://localhost:3000
 - API docs: http://localhost:8000/docs
 
+The first time you use the dashboard:
+1. Register a parent account.
+2. Create a family.
+3. Go to **Devices** and generate a pairing code.
+4. Enter the code in the child Android app.
+
+See [REAL_DEVICE_TEST.md](./REAL_DEVICE_TEST.md) for a full walkthrough.
+
 ## Stack profiles
 
 ### `minimal` — backend + web dashboard
