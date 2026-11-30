@@ -64,9 +64,6 @@ class AlertPayload(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Import all models so Base.metadata.create_all picks them up
-    from app.db import models
-
     Base.metadata.create_all(bind=engine)
     yield
 

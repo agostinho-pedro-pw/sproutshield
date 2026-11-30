@@ -22,4 +22,13 @@ def check_database_connection() -> bool:
     except SQLAlchemyError:
         return False
 
-
+# Import all models so Base.metadata.create_all picks them up
+from app.db.models import (  # noqa: E402, F401
+    Alert,
+    Device,
+    Family,
+    FamilyMember,
+    Location,
+    Policy,
+    User,
+)

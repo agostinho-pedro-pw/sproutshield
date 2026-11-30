@@ -53,7 +53,7 @@ public static class Program
                 return windows;
 
             var ipLogger = sp.GetRequiredService<ILogger<IpLocationProvider>>();
-            return sp.GetRequiredService<IHttpClientFactory>().CreateClient() is { } httpClient
+            return sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IpLocationProvider)) is { } httpClient
                 ? new IpLocationProvider(httpClient, ipLogger)
                 : throw new InvalidOperationException("No location provider available.");
         });
