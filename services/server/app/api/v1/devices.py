@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_device, get_current_user, get_db
 from app.core.security import create_access_token
 from app.crud import get_family
-from app.db.models import Device, User
+from app.db.models import Device, User, utc_now
 from app.schemas import AlertPayload, Policy
 
 router = APIRouter(prefix="/devices", tags=["devices"])
@@ -61,7 +61,7 @@ def generate_pairing_code(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     code = _generate_pairing_code()
-    expires_at = datetime.utcnow() + timedelta(hours=24)
+    expires_at = utc_now() + timedelta(hours=24)
 
     device = Device(
         family_id=family.id,
@@ -82,7 +82,7 @@ def pair_device(payload: PairDeviceRequest, db: Session = Depends(get_db)):
     if not device:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid pairing code")
 
-    if device.pairing_code_expires_at and device.pairing_code_expires_at < datetime.utcnow():
+    if device.pairing_code_expires_at and device.pairing_code_expires_at < utc_now():
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="Pairing code expired")
 
     if device.access_token_hash:
@@ -214,6 +214,6 @@ def ingest_alert(
 def check_in(device_id: str, device: Device = Depends(get_current_device), db: Session = Depends(get_db)):
     if device.id != device_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
-    device.last_check_in = datetime.utcnow()
+    device.last_check_in = utc_now()
     db.commit()
     return {"received": True}

@@ -3,20 +3,28 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.crud import create_family, get_family
-from app.db.models import FamilyMember, User
+from app.db.models import User
 from app.schemas import FamilyCreate, FamilyOut
 
 router = APIRouter(prefix="/families", tags=["families"])
 
 
 @router.post("", response_model=FamilyOut, status_code=status.HTTP_201_CREATED)
-def create_new_family(payload: FamilyCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def create_new_family(
+    payload: FamilyCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     family = create_family(db, payload.name, current_user.id)
     return family
 
 
 @router.get("/{family_id}")
-def get_family_details(family_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_family_details(
+    family_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     family = get_family(db, family_id)
     if not family:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")

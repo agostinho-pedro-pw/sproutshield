@@ -55,7 +55,3 @@ data class LocationRequest(
 data class CheckInResponse(
     val received: Boolean
 )
-
-data class SimpleResult(
-    val received: Boolean? = null
-)

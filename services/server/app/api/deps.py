@@ -1,13 +1,13 @@
-from typing import Generator
+from collections.abc import Generator
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app import crud
 from app.core.security import decode_access_token
 from app.db.base import SessionLocal
-from app.db.models import Device, User
-from app import crud
+from app.db.models import Device
 
 security = HTTPBearer(auto_error=False)
 

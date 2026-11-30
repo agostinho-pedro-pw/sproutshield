@@ -67,13 +67,13 @@ class SecureStorage(context: Context) {
         get() = prefs.getBoolean(KEY_USE_MOCK, false)
         set(value) = prefs.edit().putBoolean(KEY_USE_MOCK, value).apply()
 
-    /** Store the result of a successful /devices/pair call. */
+    /** Store the result of a successful /devices/pair call synchronously. */
     fun savePairing(deviceId: String, accessToken: String, familyId: String) {
         prefs.edit()
             .putString(KEY_DEVICE_ID, deviceId)
             .putString(KEY_ACCESS_TOKEN, accessToken)
             .putString(KEY_FAMILY_ID, familyId)
-            .apply()
+            .commit()
     }
 
     /** Wipe stored credentials, e.g. when the user signs out. */

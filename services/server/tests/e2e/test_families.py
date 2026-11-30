@@ -1,7 +1,4 @@
-import pytest
 
-from app.core.security import create_access_token
-from app.crud import create_user
 
 
 def _auth_header(client, email="parent@example.com", password="secure-password", name="Parent"):

@@ -11,12 +11,12 @@ MVP endpoints for:
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app.core.config import settings
 from app.api.v1 import alerts, auth, devices, families
+from app.core.config import settings
 from app.db.base import Base, check_database_connection, engine
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,3 @@
-from app.core.security import create_access_token
 
 
 def _auth_header(client, email="parent@example.com", password="secure-password", name="Parent"):
