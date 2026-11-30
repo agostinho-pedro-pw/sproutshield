@@ -1,0 +1,50 @@
+package com.sproutshield.child.data.remote.api
+
+import com.sproutshield.child.data.remote.model.AlertRequest
+import com.sproutshield.child.data.remote.model.AlertResponse
+import com.sproutshield.child.data.remote.model.CheckInResponse
+import com.sproutshield.child.data.remote.model.LocationRequest
+import com.sproutshield.child.data.remote.model.PairRequest
+import com.sproutshield.child.data.remote.model.PairResponse
+import com.sproutshield.child.data.remote.model.PolicyResponse
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.Path
+
+/**
+ * Retrofit service definition for the SproutShield child device API.
+ */
+interface SproutApi {
+
+    @POST("devices/pair")
+    suspend fun pairDevice(@Body request: PairRequest): Response<PairResponse>
+
+    @GET("devices/{device_id}/policy")
+    suspend fun getPolicy(
+        @Path("device_id") deviceId: String,
+        @Header("Authorization") authHeader: String
+    ): Response<PolicyResponse>
+
+    @POST("devices/{device_id}/location")
+    suspend fun postLocation(
+        @Path("device_id") deviceId: String,
+        @Header("Authorization") authHeader: String,
+        @Body request: LocationRequest
+    ): Response<CheckInResponse>
+
+    @POST("devices/{device_id}/check-in")
+    suspend fun checkIn(
+        @Path("device_id") deviceId: String,
+        @Header("Authorization") authHeader: String
+    ): Response<CheckInResponse>
+
+    @POST("devices/{device_id}/alerts")
+    suspend fun postAlert(
+        @Path("device_id") deviceId: String,
+        @Header("Authorization") authHeader: String,
+        @Body request: AlertRequest
+    ): Response<AlertResponse>
+}

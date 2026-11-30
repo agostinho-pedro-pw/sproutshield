@@ -94,10 +94,28 @@ The project is designed to be:
 | **Alerts inbox** | View AI-flagged risks with context and recommended actions |
 | **Usage reports** | Daily/weekly summaries per child and device |
 
-### 4.3 Backend / sync server (`services/server`)
+### 4.3 Threat detection (764 / Com network defense)
 
-| Feature | Description |
-|---|---|
+SproutShield must detect and alert on the grooming and coercion tactics used by violent online networks such as **764** and the broader **Com** ecosystem. See `docs/THREAT_INTEL_764.md` for the full intelligence brief.
+
+Required detection layers:
+
+| Layer | Capability | Example signals |
+|---|---|---|
+| **Cross-platform chat monitoring** | Observe messages across the apps a child uses (where technically and legally permissible on a parent-managed device). | Discord, Telegram, Snapchat, Instagram, TikTok, Roblox, Minecraft, Kik, SMS |
+| **Grooming pattern detection** | Flag conversations that push a child from public apps to private channels, request intimate images, or use love-bombing and rapid trust-building. | "add me on Discord/Telegram", "send to receive", "want to trade pictures?" |
+| **Sextortion and coercion alerts** | Detect threats to share images, demands for secrecy, and pressure to self-harm or harm others. | "I'll send this to your friends", "cut yourself or I'll post it", "don't tell your parents" |
+| **Network/cell indicators** | Flag references to known groups, manuals, and symbols. | 764, CVLT, Court, Kaskar, Harm Nation, Sextortion Handbook, Suicide Guide, cut/fan signs |
+| **Image risk analysis** | On-device scanning for self-harm, cut signs, and sexual imagery involving minors. | Privacy-preserving ML on local photos/screenshots |
+| **Behavioral anomalies** | Detect new private apps, late-night spikes, hidden screens, and unknown contacts sending gifts or currency. | New Telegram/Discord install, 3 AM activity burst, Robux transfer |
+| **Parent guidance** | Every high-severity alert includes clear next steps and reporting resources. | NCMEC CyberTipline, FBI IC3, 988 / Crisis Text Line |
+
+**Privacy constraints:** Sensitive analysis runs on-device. Only high-confidence, non-explicit alert context is sent to the parent dashboard.
+
+### 4.4 Backend / sync server (`services/server`)
+
+|| Feature | Description |
+|---|---|---|
 | **Pairing & auth** | Parent accounts, child device pairing tokens, JWT sessions |
 | **Policy sync** | Push rules to child devices; versioned policy documents |
 | **Alert ingestion** | Receive high-priority alerts when device is online |

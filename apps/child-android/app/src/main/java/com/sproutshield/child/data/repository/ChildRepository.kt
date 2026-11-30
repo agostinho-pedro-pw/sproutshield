@@ -1,0 +1,160 @@
+package com.sproutshield.child.data.repository
+
+import android.content.Context
+import android.util.Log
+import com.sproutshield.child.BuildConfig
+import com.sproutshield.child.data.local.SecureStorage
+import com.sproutshield.child.data.remote.api.MockSproutApi
+import com.sproutshield.child.data.remote.api.SproutApi
+import com.sproutshield.child.data.remote.model.AlertRequest
+import com.sproutshield.child.data.remote.model.AlertResponse
+import com.sproutshield.child.data.remote.model.CheckInResponse
+import com.sproutshield.child.data.remote.model.LocationRequest
+import com.sproutshield.child.data.remote.model.PairRequest
+import com.sproutshield.child.data.remote.model.PairResponse
+import com.sproutshield.child.data.remote.model.PolicyResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+/**
+ * Single entry point for backend communication.
+ *
+ * Decides whether to use the real Retrofit client or the mock backend based on
+ * [SecureStorage.useMockBackend]. The base URL is also configurable in storage.
+ */
+class ChildRepository private constructor(context: Context) {
+
+    private val storage = SecureStorage.getInstance(context)
+
+    private val realApi: SproutApi by lazy { createRealApi(storage.baseUrl) }
+
+    private val api: SproutApi
+        get() = if (storage.useMockBackend) MockSproutApi() else realApi
+
+    private fun authHeader(): String = "Bearer ${storage.accessToken ?: ""}"
+
+    /**
+     * Pair this device with the parent-generated pairing code.
+     * On success the credentials are persisted securely.
+     */
+    suspend fun pair(code: String, deviceName: String): Result<PairResponse> =
+        withContext(Dispatchers.IO) {
+            try {
+                val response = api.pairDevice(PairRequest(code.uppercase(), deviceName))
+                response.body()?.let { body ->
+                    storage.savePairing(body.deviceId, body.accessToken, body.familyId)
+                    Result.success(body)
+                } ?: Result.failure(ApiException(response.code(), response.errorBody()?.string()))
+            } catch (e: Exception) {
+                Log.e(TAG, "pair failed", e)
+                Result.failure(e)
+            }
+        }
+
+    /** Fetch the latest policy from the server. */
+    suspend fun syncPolicy(): Result<PolicyResponse> = withContext(Dispatchers.IO) {
+        val deviceId = storage.deviceId ?: return@withContext Result.failure(NotPairedException())
+        try {
+            val response = api.getPolicy(deviceId, authHeader())
+            response.body()?.let { Result.success(it) }
+                ?: Result.failure(ApiException(response.code(), response.errorBody()?.string()))
+        } catch (e: Exception) {
+            Log.e(TAG, "syncPolicy failed", e)
+            Result.failure(e)
+        }
+    }
+
+    /** Report the device location. */
+    suspend fun postLocation(latitude: Double, longitude: Double): Result<CheckInResponse> =
+        withContext(Dispatchers.IO) {
+            val deviceId = storage.deviceId ?: return@withContext Result.failure(NotPairedException())
+            try {
+                val response = api.postLocation(deviceId, authHeader(), LocationRequest(latitude, longitude))
+                response.body()?.let { Result.success(it) }
+                    ?: Result.failure(ApiException(response.code(), response.errorBody()?.string()))
+            } catch (e: Exception) {
+                Log.e(TAG, "postLocation failed", e)
+                Result.failure(e)
+            }
+        }
+
+    /** Tell the server this device is alive. */
+    suspend fun checkIn(): Result<CheckInResponse> = withContext(Dispatchers.IO) {
+        val deviceId = storage.deviceId ?: return@withContext Result.failure(NotPairedException())
+        try {
+            val response = api.checkIn(deviceId, authHeader())
+            response.body()?.let { Result.success(it) }
+                ?: Result.failure(ApiException(response.code(), response.errorBody()?.string()))
+        } catch (e: Exception) {
+            Log.e(TAG, "checkIn failed", e)
+            Result.failure(e)
+        }
+    }
+
+    /** Send an alert to the parent dashboard. */
+    suspend fun sendAlert(request: AlertRequest): Result<AlertResponse> =
+        withContext(Dispatchers.IO) {
+            val deviceId = storage.deviceId ?: return@withContext Result.failure(NotPairedException())
+            try {
+                val response = api.postAlert(deviceId, authHeader(), request)
+                response.body()?.let { Result.success(it) }
+                    ?: Result.failure(ApiException(response.code(), response.errorBody()?.string()))
+            } catch (e: Exception) {
+                Log.e(TAG, "sendAlert failed", e)
+                Result.failure(e)
+            }
+        }
+
+    /** Convenience helper to report a simple alert without building a request object. */
+    suspend fun reportAlert(category: String, severity: String, summary: String, details: String? = null) =
+        sendAlert(AlertRequest(category, severity, summary, details))
+
+    companion object {
+        private const val TAG = "ChildRepository"
+
+        @Volatile
+        private var instance: ChildRepository? = null
+
+        fun getInstance(context: Context): ChildRepository {
+            return instance ?: synchronized(this) {
+                instance ?: ChildRepository(context.applicationContext).also { instance = it }
+            }
+        }
+
+        /**
+         * Build a new Retrofit instance pointing at [baseUrl].
+         * Visible for tests that want to point at a local MockWebServer.
+         */
+        fun createRealApi(baseUrl: String): SproutApi {
+            val logging = HttpLoggingInterceptor().apply {
+                level = if (BuildConfig.DEBUG) {
+                    HttpLoggingInterceptor.Level.BODY
+                } else {
+                    HttpLoggingInterceptor.Level.NONE
+                }
+            }
+            val client = OkHttpClient.Builder()
+                .addInterceptor(logging)
+                .build()
+
+            return Retrofit.Builder()
+                .baseUrl("$baseUrl${BuildConfig.API_PATH}/")
+                .client(client)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(SproutApi::class.java)
+        }
+    }
+}
+
+/** Thrown when an API call is made before the device has been paired. */
+class NotPairedException : Exception("Device is not paired")
+
+/** Generic backend failure with HTTP status and optional body. */
+class ApiException(val statusCode: Int, val errorBody: String?) :
+    Exception("API error $statusCode: $errorBody")

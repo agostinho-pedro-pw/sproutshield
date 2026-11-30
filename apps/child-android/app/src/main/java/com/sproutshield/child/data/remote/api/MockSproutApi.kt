@@ -1,0 +1,94 @@
+package com.sproutshield.child.data.remote.api
+
+import com.sproutshield.child.data.remote.model.AlertRequest
+import com.sproutshield.child.data.remote.model.AlertResponse
+import com.sproutshield.child.data.remote.model.CheckInResponse
+import com.sproutshield.child.data.remote.model.LocationRequest
+import com.sproutshield.child.data.remote.model.PairRequest
+import com.sproutshield.child.data.remote.model.PairResponse
+import com.sproutshield.child.data.remote.model.PolicyResponse
+import com.sproutshield.child.data.remote.model.PolicyRuleDto
+import retrofit2.Response
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * In-memory implementation of [SproutApi] for integration testing and demos.
+ *
+ * Does not require a running backend. It accepts any 6-character pairing code,
+ * returns a deterministic device identity and a sample blocking policy.
+ */
+class MockSproutApi : SproutApi {
+
+    private val alertCounter = AtomicInteger(0)
+
+    override suspend fun pairDevice(request: PairRequest): Response<PairResponse> {
+        return if (request.pairingCode.length >= 6) {
+            Response.success(
+                PairResponse(
+                    deviceId = UUID.nameUUIDFromBytes(request.pairingCode.toByteArray()).toString(),
+                    accessToken = "mock-token-${request.pairingCode}",
+                    familyId = "mock-family-id"
+                )
+            )
+        } else {
+            Response.error(404, okhttp3.ResponseBody.create(null, "Invalid pairing code"))
+        }
+    }
+
+    override suspend fun getPolicy(
+        deviceId: String,
+        authHeader: String
+    ): Response<PolicyResponse> {
+        val samplePolicy = PolicyResponse(
+            version = 2,
+            rules = listOf(
+                PolicyRuleDto(
+                    type = "app",
+                    action = "block",
+                    target = "com.example.game",
+                    details = mapOf("reason" to "blocked by parent")
+                )
+            ),
+            appRules = listOf(
+                mapOf(
+                    "type" to "app",
+                    "action" to "block",
+                    "target" to "com.example.game"
+                )
+            ),
+            webRules = emptyList(),
+            timeRules = emptyList(),
+            locationRules = emptyList()
+        )
+        return Response.success(samplePolicy)
+    }
+
+    override suspend fun postLocation(
+        deviceId: String,
+        authHeader: String,
+        request: LocationRequest
+    ): Response<CheckInResponse> {
+        return Response.success(CheckInResponse(received = true))
+    }
+
+    override suspend fun checkIn(
+        deviceId: String,
+        authHeader: String
+    ): Response<CheckInResponse> {
+        return Response.success(CheckInResponse(received = true))
+    }
+
+    override suspend fun postAlert(
+        deviceId: String,
+        authHeader: String,
+        request: AlertRequest
+    ): Response<AlertResponse> {
+        return Response.success(
+            AlertResponse(
+                id = "mock-alert-${alertCounter.incrementAndGet()}",
+                received = true
+            )
+        )
+    }
+}

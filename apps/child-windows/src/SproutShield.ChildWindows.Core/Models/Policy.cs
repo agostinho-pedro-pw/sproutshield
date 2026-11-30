@@ -1,0 +1,84 @@
+using System.Text.Json.Serialization;
+
+namespace SproutShield.ChildWindows.Core.Models;
+
+/// <summary>
+/// Device policy returned by GET /api/v1/devices/{id}/policy.
+/// </summary>
+public sealed class Policy
+{
+    [JsonPropertyName("version")]
+    public int Version { get; set; } = 1;
+
+    [JsonPropertyName("rules")]
+    public List<PolicyRule> Rules { get; set; } = new();
+
+    [JsonPropertyName("app_rules")]
+    public List<AppRule> AppRules { get; set; } = new();
+
+    [JsonPropertyName("web_rules")]
+    public List<WebRule> WebRules { get; set; } = new();
+
+    [JsonPropertyName("time_rules")]
+    public List<TimeRule> TimeRules { get; set; } = new();
+
+    [JsonPropertyName("location_rules")]
+    public List<LocationRule> LocationRules { get; set; } = new();
+}
+
+public sealed class AppRule
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("executable")]
+    public string Executable { get; set; } = string.Empty;
+
+    [JsonPropertyName("action")]
+    public string Action { get; set; } = "block";
+
+    [JsonPropertyName("details")]
+    public Dictionary<string, object> Details { get; set; } = new();
+}
+
+public sealed class WebRule
+{
+    [JsonPropertyName("host")]
+    public string Host { get; set; } = string.Empty;
+
+    [JsonPropertyName("action")]
+    public string Action { get; set; } = "block";
+
+    [JsonPropertyName("details")]
+    public Dictionary<string, object> Details { get; set; } = new();
+}
+
+public sealed class TimeRule
+{
+    [JsonPropertyName("day_of_week")]
+    public int? DayOfWeek { get; set; }
+
+    [JsonPropertyName("start_minute")]
+    public int StartMinute { get; set; }
+
+    [JsonPropertyName("end_minute")]
+    public int EndMinute { get; set; }
+
+    [JsonPropertyName("action")]
+    public string Action { get; set; } = "allow";
+}
+
+public sealed class LocationRule
+{
+    [JsonPropertyName("latitude")]
+    public double Latitude { get; set; }
+
+    [JsonPropertyName("longitude")]
+    public double Longitude { get; set; }
+
+    [JsonPropertyName("radius_meters")]
+    public double RadiusMeters { get; set; }
+
+    [JsonPropertyName("action")]
+    public string Action { get; set; } = "allow";
+}
