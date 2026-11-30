@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace SproutShield.ChildWindows.Core.Models;
@@ -18,5 +17,5 @@ public sealed class PolicyRule
     public string? Target { get; set; }
 
     [JsonPropertyName("details")]
-    public JsonElement Details { get; set; }
+    public Dictionary<string, object>? Details { get; set; }
 }

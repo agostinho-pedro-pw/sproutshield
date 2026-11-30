@@ -1,0 +1,132 @@
+# SproutShield Child Agent for Windows
+
+A C# / .NET 8 Windows child agent for [SproutShield](https://github.com/jodendaal/sproutshield).
+
+It runs as a Windows Service that periodically syncs parental-control policy, reports approximate location, and checks in with the backend. A small WPF tray/settings app is included for initial pairing and on-demand configuration.
+
+## Projects
+
+| Project | Description | Target |
+|---|---|---|
+| `SproutShield.ChildWindows.Core` | Shared library: API client, credential store, policy enforcement, alert reporter, worker | `net8.0` |
+| `SproutShield.ChildWindows.Service` | Background Windows Service host | `net8.0-windows` |
+| `SproutShield.ChildWindows.Tray` | WPF pairing / settings UI | `net8.0-windows` |
+| `SproutShield.ChildWindows.Core.Tests` | Unit tests for the Core library | `net8.0` |
+
+## Backend API contract
+
+The agent consumes the SproutShield device API:
+
+- `POST /api/v1/devices/pair` with `{ pairing_code, device_name }`
+- `GET /api/v1/devices/{device_id}/policy`
+- `POST /api/v1/devices/{device_id}/location` with `{ latitude, longitude }`
+- `POST /api/v1/devices/{device_id}/check-in`
+- `POST /api/v1/devices/{device_id}/alerts` with `{ category, severity, summary, details? }`
+
+The base URL is configurable in `appsettings.json`.
+
+## Features
+
+- **Pairing**: WPF UI accepts the 6-character parent-generated pairing code, calls `/devices/pair`, and persists `device_id`, `access_token`, and `family_id` using DPAPI-encrypted local storage.
+- **Policy sync**: Downloads policy on a configurable interval.
+- **App blocking**: Terminates processes whose executable name matches a blocked `app_rule` (MVP, Windows only).
+- **Web blocking**: Redirects blocked `web_rule` hosts to `127.0.0.1` via the system `hosts` file (MVP, requires Administrator rights).
+- **Location**: Uses the Windows Geolocation API when available; falls back to IP-based geolocation.
+- **Check-in**: Heartbeat to the backend.
+- **Alerts**: `AlertReporter` helper posts alerts to `/devices/{device_id}/alerts`.
+- **Mock backend**: Set `UseMockBackend: true` to run without a real server.
+
+## Prerequisites
+
+- Windows 10/11 (for WPF and Windows Service)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- Visual Studio 2022 or `dotnet` CLI
+
+> The Core library and its unit tests can be built and run on Linux/macOS. The Service and WPF projects require Windows because they target `net8.0-windows` and use Windows-only APIs.
+
+## Build
+
+```powershell
+# Full solution (Windows only)
+dotnet build SproutShield.ChildWindows.sln
+
+# Core library (cross-platform)
+dotnet build src/SproutShield.ChildWindows.Core/SproutShield.ChildWindows.Core.csproj
+
+# Tests
+dotnet test tests/SproutShield.ChildWindows.Core.Tests/SproutShield.ChildWindows.Core.Tests.csproj
+```
+
+## Run
+
+### Console / development mode
+
+```powershell
+cd src/SproutShield.ChildWindows.Service
+dotnet run --SproutShield:BaseUrl "http://localhost:8000" --SproutShield:UseMockBackend false
+```
+
+Use `--SproutShield:UseMockBackend true` to run against the in-memory mock backend without a server.
+
+### Install as a Windows Service
+
+```powershell
+# Publish a single-file executable
+dotnet publish src/SproutShield.ChildWindows.Service -c Release -r win-x64 --self-contained false
+
+# Install the service (run as Administrator)
+New-LocalUser -Name "SproutShieldSvc" -Password (ConvertTo-SecureString "..." -AsPlainText -Force) -PasswordNeverExpires
+sc.exe create SproutShieldChild binPath= "C:\full\path\to\SproutShield.ChildWindows.Service.exe" obj= ".\SproutShieldSvc" password= "..."
+sc.exe start SproutShieldChild
+```
+
+The service must run with privileges sufficient to terminate protected processes and write the system `hosts` file if you enable app/web enforcement.
+
+### Tray / settings app
+
+```powershell
+cd src/SproutShield.ChildWindows.Tray
+dotnet run
+```
+
+Enter the pairing code shown in the parent dashboard and click **Pair**.
+
+## Configuration
+
+Edit `src/SproutShield.ChildWindows.Service/appsettings.json`:
+
+```jsonc
+{
+  "SproutShield": {
+    "BaseUrl": "http://localhost:8000",
+    "PolicySyncInterval": "00:01:00",
+    "LocationUpdateInterval": "00:05:00",
+    "CheckInInterval": "00:01:00",
+    "UseMockBackend": false,
+    "Worker": {
+      "DeviceName": "",
+      "EnforcementEnabled": true
+    }
+  }
+}
+```
+
+All intervals use .NET `TimeSpan` strings.
+
+## Security notes
+
+- Pairing credentials are encrypted with Windows DPAPI for the current user and stored in `%LOCALAPPDATA%\SproutShield\child-windows\credentials.bin`.
+- The `hosts`-file blocker is a prototype. A production deployment should use Windows Filtering Platform or a kernel DNS driver.
+- Process termination is a prototype. A production deployment should prevent process creation via a driver or WFP.
+
+## Running tests
+
+```powershell
+dotnet test
+```
+
+Tests that depend on Windows-specific APIs are skipped on non-Windows platforms.
+
+## License
+
+This project is part of SproutShield and follows the repository's open-source license.
