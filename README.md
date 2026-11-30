@@ -78,4 +78,4 @@ Good first issues will be tagged `good first issue`.
 
 ---
 
-*Built with care in Basingstoke, UK.*
+*Built with care.*
