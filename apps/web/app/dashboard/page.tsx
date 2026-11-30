@@ -12,9 +12,14 @@ export default function DashboardPage() {
   useEffect(() => {
     async function load() {
       try {
-        // Find the first family by trying a list endpoint; fall back to creating one.
-        // The MVP backend does not have a /families list endpoint, so we store the
-        // last viewed family ID in localStorage after creation.
+        // Try the list endpoint first; fall back to the locally stored family ID.
+        const families: Family[] = await api.listFamilies();
+        if (families.length > 0) {
+          const data = await api.getFamily(families[0].id);
+          localStorage.setItem("sproutshield_family_id", data.id);
+          setFamily(data);
+          return;
+        }
         const familyId = localStorage.getItem("sproutshield_family_id");
         if (familyId) {
           const data = await api.getFamily(familyId);

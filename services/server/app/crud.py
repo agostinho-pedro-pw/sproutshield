@@ -46,3 +46,12 @@ def create_family(db: Session, name: str, owner_user_id: str) -> Family:
 
 def get_family(db: Session, family_id: str) -> Family | None:
     return db.query(Family).filter(Family.id == family_id).first()
+
+
+def list_user_families(db: Session, user_id: str) -> list[Family]:
+    return (
+        db.query(Family)
+        .join(FamilyMember)
+        .filter(FamilyMember.user_id == user_id)
+        .all()
+    )

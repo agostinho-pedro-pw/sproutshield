@@ -2,11 +2,20 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.crud import create_family, get_family
+from app.crud import create_family, get_family, list_user_families
 from app.db.models import User
 from app.schemas import FamilyCreate, FamilyOut
 
 router = APIRouter(prefix="/families", tags=["families"])
+
+
+@router.get("", response_model=list[FamilyOut])
+def list_families(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    families = list_user_families(db, current_user.id)
+    return families
 
 
 @router.post("", response_model=FamilyOut, status_code=status.HTTP_201_CREATED)

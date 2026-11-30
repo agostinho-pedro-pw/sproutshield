@@ -12,16 +12,24 @@ export default function FamilyPage() {
 
   useEffect(() => {
     async function load() {
-      const familyId = localStorage.getItem("sproutshield_family_id");
-      if (familyId) {
-        try {
+      try {
+        const families: Family[] = await api.listFamilies();
+        if (families.length > 0) {
+          const data = await api.getFamily(families[0].id);
+          localStorage.setItem("sproutshield_family_id", data.id);
+          setFamily(data);
+          return;
+        }
+        const familyId = localStorage.getItem("sproutshield_family_id");
+        if (familyId) {
           const data = await api.getFamily(familyId);
           setFamily(data);
-        } catch (err: any) {
-          setError(err.message);
         }
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
     load();
   }, []);
