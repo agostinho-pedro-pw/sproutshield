@@ -27,10 +27,10 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore SproutShield.ChildWindows.sln
+        run: dotnet restore SproutShield.ChildWindows.sln -r win-x64
 
       - name: Build solution
-        run: dotnet build SproutShield.ChildWindows.sln --configuration Release --no-restore
+        run: dotnet build SproutShield.ChildWindows.sln --configuration Release --no-restore -r win-x64
 
       - name: Run tests
         run: dotnet test SproutShield.ChildWindows.sln --configuration Release --no-build --verbosity normal
