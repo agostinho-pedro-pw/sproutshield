@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="accessibility_service_description">
-        SproutShield uses Accessibility Service to detect which app is open so it can enforce app blocking and screen-time rules. It does not read messages, keystrokes, or passwords.
-    </string>
-</resources>

@@ -30,7 +30,7 @@ jobs:
         run: dotnet restore SproutShield.ChildWindows.sln -r win-x64
 
       - name: Build solution
-        run: dotnet build SproutShield.ChildWindows.sln --configuration Release --no-restore -r win-x64
+        run: dotnet build SproutShield.ChildWindows.sln --configuration Release --no-restore
 
       - name: Run tests
         run: dotnet test SproutShield.ChildWindows.sln --configuration Release --no-build --verbosity normal

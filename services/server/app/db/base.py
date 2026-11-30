@@ -22,13 +22,6 @@ def check_database_connection() -> bool:
     except SQLAlchemyError:
         return False
 
-# Import all models so Base.metadata.create_all picks them up
-from app.db.models import (  # noqa: E402, F401
-    Alert,
-    Device,
-    Family,
-    FamilyMember,
-    Location,
-    Policy,
-    User,
-)
+# Models are imported by the application lifespan to register them with
+# Base.metadata before create_all() is called. Importing them here would
+# create a circular import because models.py imports Base from this module.
