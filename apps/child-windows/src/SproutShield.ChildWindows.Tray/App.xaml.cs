@@ -1,4 +1,6 @@
+using System.Drawing;
 using System.Windows;
+using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,11 +10,14 @@ using SproutShield.ChildWindows.Core.Configuration;
 using SproutShield.ChildWindows.Core.Reporting;
 using SproutShield.ChildWindows.Core.Security;
 using SproutShield.ChildWindows.Tray.ViewModels;
+using Application = System.Windows.Application;
 
 namespace SproutShield.ChildWindows.Tray;
 
 public partial class App : Application
 {
+    private NotifyIcon? _notifyIcon;
+
     public static IServiceProvider Services { get; private set; } = default!;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -58,9 +63,62 @@ public partial class App : Application
 
         Services = services.BuildServiceProvider();
 
+        InitializeTrayIcon();
+
+        // Do not show the main window on startup; user opens it from the tray menu.
         var mainWindow = Services.GetRequiredService<MainWindow>();
-        mainWindow.Show();
+        mainWindow.Closing += (_, args) =>
+        {
+            args.Cancel = true;
+            mainWindow.Hide();
+        };
 
         base.OnStartup(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _notifyIcon?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void InitializeTrayIcon()
+    {
+        _notifyIcon = new NotifyIcon
+        {
+            Text = "SproutShield Child Agent",
+            Visible = true,
+            // Fallback to the stock information icon if no custom icon is present.
+            Icon = SystemIcons.Information,
+        };
+
+        var contextMenu = new ContextMenuStrip();
+        var openItem = new ToolStripMenuItem("Open Settings");
+        openItem.Click += (_, _) => ShowSettings();
+
+        var exitItem = new ToolStripMenuItem("Exit");
+        exitItem.Click += (_, _) => Shutdown();
+
+        contextMenu.Items.Add(openItem);
+        contextMenu.Items.Add(new ToolStripSeparator());
+        contextMenu.Items.Add(exitItem);
+
+        _notifyIcon.ContextMenuStrip = contextMenu;
+        _notifyIcon.DoubleClick += (_, _) => ShowSettings();
+    }
+
+    private static void ShowSettings()
+    {
+        var window = Services.GetRequiredService<MainWindow>();
+        if (window.IsVisible)
+        {
+            window.Activate();
+        }
+        else
+        {
+            window.Show();
+            window.WindowState = WindowState.Normal;
+            window.Activate();
+        }
     }
 }
