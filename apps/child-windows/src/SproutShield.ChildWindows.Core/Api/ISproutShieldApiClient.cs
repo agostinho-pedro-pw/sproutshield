@@ -1,0 +1,22 @@
+using SproutShield.ChildWindows.Core.Models;
+
+namespace SproutShield.ChildWindows.Core.Api;
+
+/// <summary>
+/// Client for the SproutShield device API.
+/// </summary>
+public interface ISproutShieldApiClient
+{
+    void SetAccessToken(string accessToken);
+    Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default);
+    Task<Policy> GetPolicyAsync(string deviceId, CancellationToken cancellationToken = default);
+    Task<bool> PostLocationAsync(string deviceId, LocationUpdate location, CancellationToken cancellationToken = default);
+    Task<bool> CheckInAsync(string deviceId, CancellationToken cancellationToken = default);
+    Task<AlertResponse?> PostAlertAsync(string deviceId, AlertPayload alert, CancellationToken cancellationToken = default);
+}
+
+public sealed class AlertResponse
+{
+    public string Id { get; set; } = string.Empty;
+    public bool Received { get; set; }
+}

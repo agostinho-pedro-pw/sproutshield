@@ -1,0 +1,77 @@
+using System.Net;
+using Microsoft.Extensions.Logging;
+using SproutShield.ChildWindows.Core.Models;
+
+namespace SproutShield.ChildWindows.Core.Api;
+
+/// <summary>
+/// In-memory mock backend for offline development and unit tests.
+/// Never contacts a real server.
+/// </summary>
+public sealed class MockSproutShieldApiClient : ISproutShieldApiClient
+{
+    private readonly ILogger<MockSproutShieldApiClient> _logger;
+    private string? _accessToken;
+    private int _alertSequence;
+
+    public MockSproutShieldApiClient(ILogger<MockSproutShieldApiClient> logger)
+    {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    public void SetAccessToken(string accessToken)
+    {
+        _accessToken = accessToken;
+    }
+
+    public Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Mock pair: code={PairingCode}, name={DeviceName}", pairingCode, deviceName);
+
+        if (pairingCode.Length < 6)
+            throw new SproutShieldApiException("Invalid pairing code", HttpStatusCode.BadRequest, "{}");
+
+        return Task.FromResult(new PairingResult
+        {
+            DeviceId = $"mock-device-{Guid.NewGuid():N}",
+            AccessToken = $"mock-token-{Guid.NewGuid():N}",
+            FamilyId = $"mock-family-{Guid.NewGuid():N}",
+        });
+    }
+
+    public Task<Policy> GetPolicyAsync(string deviceId, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Mock policy sync for {DeviceId}", deviceId);
+        return Task.FromResult(new Policy
+        {
+            Version = 1,
+            AppRules =
+            {
+                new AppRule { Name = "Mock Blocked App", Executable = "notepad.exe", Action = "block" },
+            },
+            WebRules =
+            {
+                new WebRule { Host = "example-blocked.com", Action = "block" },
+            },
+        });
+    }
+
+    public Task<bool> PostLocationAsync(string deviceId, LocationUpdate location, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Mock location: {Latitude}, {Longitude}", location.Latitude, location.Longitude);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> CheckInAsync(string deviceId, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Mock check-in for {DeviceId}", deviceId);
+        return Task.FromResult(true);
+    }
+
+    public Task<AlertResponse?> PostAlertAsync(string deviceId, AlertPayload alert, CancellationToken cancellationToken = default)
+    {
+        var id = Interlocked.Increment(ref _alertSequence);
+        _logger.LogInformation("Mock alert #{AlertId}: [{Category}] {Summary}", id, alert.Category, alert.Summary);
+        return Task.FromResult<AlertResponse?>(new AlertResponse { Id = id.ToString(), Received = true });
+    }
+}

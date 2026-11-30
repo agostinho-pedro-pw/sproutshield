@@ -56,3 +56,20 @@ venv/
 *.sqlite
 *.sqlite3
 services/server/sproutshield.db
+
+# .NET / Windows
+bin/
+obj/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.vs/
+*.dll
+*.exe
+*.pdb
+*.cache
+
+# Windows app packages
+AppPackages/
+BundleArtifacts/
