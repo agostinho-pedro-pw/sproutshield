@@ -39,8 +39,8 @@ public static class Program
 
             var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
             var client = httpClientFactory.CreateClient();
-            var logger = sp.GetRequiredService<ILogger<SproutShieldApiClient>>();
-            return new SproutShieldApiClient(client, Options.Create(settings), logger);
+            var apiLogger = sp.GetRequiredService<ILogger<SproutShieldApiClient>>();
+            return new SproutShieldApiClient(client, Options.Create(settings), apiLogger);
         });
 
         builder.Services.AddSingleton<IAppBlocker, ProcessAppBlocker>();

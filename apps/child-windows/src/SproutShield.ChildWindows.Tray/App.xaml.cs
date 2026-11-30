@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,8 +51,8 @@ public partial class App : Application
 
             var factory = sp.GetRequiredService<IHttpClientFactory>();
             var client = factory.CreateClient();
-            var logger = sp.GetRequiredService<ILogger<SproutShieldApiClient>>();
-            return new SproutShieldApiClient(client, Options.Create(settings), logger);
+            var apiLogger = sp.GetRequiredService<ILogger<SproutShieldApiClient>>();
+            return new SproutShieldApiClient(client, Options.Create(settings), apiLogger);
         });
 
         services.AddSingleton<IAlertReporter, AlertReporter>();
