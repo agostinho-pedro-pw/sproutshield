@@ -1,0 +1,43 @@
+# Minimal SproutShield stack
+# Runs: FastAPI backend + Next.js web dashboard + SQLite volume
+# No LLM services — on-device ML only.
+
+services:
+  server:
+    build:
+      context: ./services/server
+      dockerfile: Dockerfile
+    container_name: sproutshield-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - sproutshield-data:/data
+    environment:
+      - DATABASE_URL=sqlite:////data/sproutshield.db
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:3001
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - LLM_ENABLED=false
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: sproutshield-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - API_URL=http://server:8000
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  sproutshield-data:

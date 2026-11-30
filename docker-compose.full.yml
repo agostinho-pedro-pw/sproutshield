@@ -1,0 +1,81 @@
+# Full SproutShield stack
+# Runs: backend + web dashboard + local Ollama LLM + LiteLLM proxy
+# Best for families who want advanced risk alerts without sending data to the cloud.
+
+services:
+  server:
+    build:
+      context: ./services/server
+      dockerfile: Dockerfile
+    container_name: sproutshield-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - sproutshield-data:/data
+    environment:
+      - DATABASE_URL=sqlite:////data/sproutshield.db
+      - CORS_ORIGINS=http://localhost:3000
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - LLM_ENABLED=true
+      - LLM_BASE_URL=http://litellm:4000
+      - LLM_MODEL=ollama/llama3.2
+      - LLM_API_KEY=${LITELLM_API_KEY:-sk-sproutshield-local}
+    depends_on:
+      litellm:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: sproutshield-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - API_URL=http://server:8000
+    depends_on:
+      server:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: sproutshield-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    # CPU-only by default. Uncomment the deploy block for GPU acceleration.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  litellm:
+    build:
+      context: ./services/litellm
+      dockerfile: Dockerfile
+    container_name: sproutshield-litellm
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./services/litellm/config.yaml:/app/config.yaml:ro
+    environment:
+      - LITELLM_MASTER_KEY=${LITELLM_API_KEY:-sk-sproutshield-local}
+    depends_on:
+      - ollama
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+
+volumes:
+  sproutshield-data:
+  ollama-data:

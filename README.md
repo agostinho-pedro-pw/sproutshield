@@ -2,21 +2,42 @@
 
 > **Grow safe. Stay connected.**
 
-SproutShield is a privacy-first, open-source parental control platform for Android. It helps families set healthy digital boundaries — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — while keeping the child's data as local and transparent as possible.
+SproutShield is a **free, open-source parental control platform** for Android. It helps families set healthy digital boundaries — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — while keeping the child's data as local and transparent as possible.
 
 This project started as a self-hostable, auditable alternative to apps like [Bark](https://www.bark.us). Instead of routing all of your child's messages and browsing history through a third-party cloud, SproutShield enforces rules **on the device** and only sends the minimum necessary data to the parent dashboard or optional self-hosted server.
+
+**Core belief:** Parental safety software should be free. Every family deserves protection online, regardless of income.
 
 ---
 
 ## 🚀 What we're building
 
 - **Child Android app** — native Kotlin + Jetpack Compose that lives on the child's device and enforces rules locally.
-- **Parent dashboard** — Next.js web app (and eventually an Android parent app) for managing family devices, viewing alerts, and tracking location.
-- **Optional sync server** — lightweight backend for policy sync, pairing, and alert relay. Self-host by default; managed cloud tier optional.
+- **Parent dashboard** — Next.js web app for managing family devices, viewing alerts, and tracking location.
+- **Optional sync server + LLM stack** — FastAPI backend with Docker Compose profiles for local Ollama or LiteLLM-powered risk analysis.
 
-## 📄 Product specification
+## 🐳 Quick start
 
-See [`SPEC.md`](./SPEC.md) for the full product brief, market research, technical architecture, MVP roadmap, and open questions.
+```bash
+git clone https://github.com/jodendaal/sproutshield.git
+cd sproutshield
+./scripts/setup.sh minimal
+```
+
+Then open http://localhost:3000 for the dashboard.
+
+Other profiles:
+- `./scripts/setup.sh full` — includes local Ollama LLM
+- `./scripts/setup.sh litellm` — uses LiteLLM proxy for external providers
+
+See [docs/SETUP.md](./docs/SETUP.md) for details.
+
+## 📄 Documentation
+
+- [Product specification](./SPEC.md)
+- [Setup guide](./docs/SETUP.md)
+- [Architecture](./docs/ARCHITECTURE.md)
+- [LLM integration](./docs/LLM_INTEGRATION.md)
 
 ## 🛠️ Tech stack
 
@@ -24,44 +45,18 @@ See [`SPEC.md`](./SPEC.md) for the full product brief, market research, technica
 |---|---|
 | Child app | Kotlin, Jetpack Compose, Room, AccessibilityService, VpnService |
 | Parent dashboard | Next.js 15, React, TypeScript, Tailwind CSS |
-| Backend (MVP) | Next.js API routes or FastAPI + SQLite |
+| Backend | FastAPI, SQLite |
 | Real-time | WebSocket / Server-Sent Events |
-| ML | TensorFlow Lite / ML Kit (on-device) |
+| On-device ML | TensorFlow Lite / ML Kit |
+| Local LLM | Ollama (Docker) |
+| External LLM gateway | LiteLLM (optional Docker) |
 | CI/CD | GitHub Actions |
-
-## 📁 Repo layout
-
-```
-sproutshield/
-├── SPEC.md                 # Product specification
-├── README.md               # You are here
-├── apps/
-│   ├── child-android/      # Child device app
-│   ├── parent-android/     # (Future) native parent app
-│   └── web/                # Next.js parent dashboard
-├── services/
-│   └── server/             # Sync / policy server
-├── packages/
-│   └── shared-models/      # Shared data contracts
-├── docs/                   # Architecture, privacy, policy guides
-└── scripts/                # Dev / release helpers
-```
-
-## 🏁 Getting started
-
-> This project is in the specification phase. The first code milestones will land in `apps/child-android` and `services/server`.
-
-1. Clone the repo:
-   ```bash
-   git clone https://github.com/jodendaal/sproutshield.git
-   cd sproutshield
-   ```
-2. Read [`SPEC.md`](./SPEC.md).
-3. Pick a milestone from the roadmap and open an issue to discuss it.
 
 ## 🤝 Contributing
 
-Contributions are welcome. Please start by reading the spec and opening an issue before large changes.
+We'd love your help. See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get started.
+
+Good first issues will be tagged `good first issue`.
 
 ## 📝 License
 

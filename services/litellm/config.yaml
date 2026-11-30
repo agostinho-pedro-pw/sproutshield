@@ -1,0 +1,32 @@
+# LiteLLM proxy configuration for SproutShield
+# This file defines model routing. API keys are injected via environment variables.
+
+model_list:
+  # Local Ollama model (default, free, private)
+  - model_name: ollama/llama3.2
+    litellm_params:
+      model: ollama/llama3.2
+      api_base: http://ollama:11434
+
+  # OpenAI model (only used if OPENAI_API_KEY is set)
+  - model_name: openai/gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+
+  # Anthropic model (only used if ANTHROPIC_API_KEY is set)
+  - model_name: anthropic/claude-3-haiku-20240307
+    litellm_params:
+      model: anthropic/claude-3-haiku-20240307
+
+  # Groq (fast, cheap — only used if GROQ_API_KEY is set)
+  - model_name: groq/llama-3.2-3b-preview
+    litellm_params:
+      model: groq/llama-3.2-3b-preview
+
+general_settings:
+  master_key: ${LITELLM_MASTER_KEY}
+  proxy_batch_writing: false
+
+litellm_settings:
+  # Lower timeouts so the backend falls back gracefully if an LLM is slow
+  request_timeout: 15

@@ -9,13 +9,17 @@
 
 ## 1. Executive Summary
 
-SproutShield is a **privacy-first, open-source parental control platform** for Android. It gives families the core protections they need — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — without the surveillance-heavy approach or mandatory subscription of incumbent apps like Bark.
+SproutShield is a **free, open-source parental control platform** for Android. It gives families the core protections they need — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — without the surveillance-heavy approach or mandatory subscription of incumbent apps like Bark.
 
 The project is designed to be:
+- **Free forever** for self-hosters. No paywalls for core safety features.
+- **Easy to run** — one `docker compose up` gets the backend, dashboard, and optional LLM stack running.
 - **Self-hostable** by technical parents (default data stays under their control).
 - **Transparent** (open source, on-device ML where possible).
-- **Affordable** (free self-hosted tier; optional managed SaaS).
+- **Contributor-friendly** — clear setup docs, modular architecture, and `good first issue` labels.
 - **Realistic to build as an MVP** using modern Android APIs and a familiar web stack.
+
+> **Why free?** Every parent should be able to protect their child online, regardless of income. We’ll fund optional managed hosting / support, not safety features.
 
 ---
 
@@ -125,14 +129,16 @@ The project is designed to be:
 | Layer | Technology | Rationale |
 |---|---|---|
 | Child app | **Kotlin + Jetpack Compose**, minSdk 28 (Android 9) | Modern Android UI; broad device support; native access to Accessibility/VPN/Location APIs |
-| Parent app (Android) | **Kotlin + Jetpack Compose** | Consistent with child app; can reuse components |
 | Parent dashboard (Web) | **Next.js 15 + React + TypeScript + Tailwind CSS** | Familiar stack (matches recipe-site / budget-planner); SSR/SSG; easy self-host |
-| Backend API | **Next.js API routes** or **FastAPI** (decision needed) | If using Next.js: single codebase with dashboard; if using FastAPI: simpler async/ML pipelines |
-| Database | **better-sqlite3** (server) / **Room** (child app) | Lightweight, file-based, fits self-hosting model |
+| Backend API | **FastAPI** (Python) | Clean async/ML/LLM integration, simple Docker image, great Python ML ecosystem |
+| Database | **SQLite** (server) / **Room** (child app) | Lightweight, file-based, fits self-hosting model |
 | Real-time | **WebSocket** or **Server-Sent Events** | For live location and push-alerts fallback |
 | Push notifications | **Firebase Cloud Messaging** (optional) | Free tier sufficient for MVP |
 | On-device ML | **TensorFlow Lite** + **Google ML Kit** | Text classification, image safety scoring |
+| Local LLM | **Ollama** (Docker) | Free, private, no API keys needed |
+| External LLM gateway | **LiteLLM** (optional Docker) | One endpoint for OpenAI, Anthropic, local models, etc. |
 | Build / CI | **GitHub Actions** | Automated tests, APK builds, Docker image |
+| Packaging | **Docker + Docker Compose** | One-command setup for every stack variant |
 
 ### 5.3 Recommended repo layout
 
@@ -141,23 +147,35 @@ sproutshield/
 ├── README.md
 ├── SPEC.md
 ├── LICENSE
+├── CONTRIBUTING.md
+├── CODE_OF_CONDUCT.md
+├── docker-compose.yml              # Minimal: backend + web + SQLite
+├── docker-compose.full.yml         # Everything: + Ollama + LiteLLM
+├── docker-compose.litellm.yml      # Backend uses external LLMs via LiteLLM
+├── docker-compose.override.yml.example
 ├── .github/
-│   └── workflows/
-│       ├── android.yml       # Build child/parent apps
-│       └── web.yml           # Build & test server/dashboard
+│   ├── workflows/
+│   │   ├── android.yml             # Build child/parent apps
+│   │   └── web.yml                 # Build & test server/dashboard
+│   └── ISSUE_TEMPLATE/
+│       ├── bug_report.md
+│       └── feature_request.md
 ├── apps/
-│   ├── child-android/        # Kotlin child app
-│   ├── parent-android/       # Kotlin parent app (optional v2)
-│   └── web/                  # Next.js parent dashboard
+│   ├── child-android/              # Kotlin child app
+│   └── web/                        # Next.js parent dashboard
 ├── services/
-│   └── server/               # Next.js or FastAPI backend
+│   ├── server/                     # FastAPI backend
+│   └── litellm/                    # LiteLLM proxy config (optional)
 ├── packages/
-│   └── shared-models/        # Shared TS/Kotlin data contracts
+│   └── shared-models/              # Shared TS/Kotlin data contracts
 ├── docs/
-│   ├── architecture.md
+│   ├── SETUP.md
+│   ├── ARCHITECTURE.md
+│   ├── LLM_INTEGRATION.md
 │   ├── privacy-model.md
 │   └── play-store-policy.md
 └── scripts/
+    ├── setup.sh                    # One-command dev setup
     ├── dev-server.sh
     └── release-apk.sh
 ```
@@ -257,6 +275,7 @@ WebSocket channel: `/ws/families/:id` for live location and command push.
 - Policy enforcement happens on the child device.
 - Web filtering uses a **local VPN**; no browsing content is uploaded.
 - Risk alerts send only category + confidence + a short snippet, not full message histories.
+- LLM analysis runs **on-device** or in **local Ollama** by default; external providers are strictly opt-in.
 - Location history is stored only on the parent device / self-hosted server by default.
 
 ### 8.2 Encryption
@@ -283,16 +302,20 @@ WebSocket channel: `/ws/families/:id` for live location and command push.
 - Google Play submission for broader reach (requires policy compliance narrative).
 - F-Droid alternative build without proprietary FCM.
 
-### 9.2 Pricing
+### 9.2 Funding model (non-exclusive)
 
-| Tier | Price | Includes |
+Core safety features are **free and open source forever**.
+
+| Offering | Price | Purpose |
 |---|---|---|
 | **Self-hosted** | Free | Full source, unlimited devices, host your own server |
-| **SproutShield Cloud** | £5–£8/mo/family | Managed server, FCM push, encrypted cloud backup, priority support |
-| **Supporter / Pro** | £15/mo | Above + advanced ML models, geofencing history, multi-parent households |
+| **Managed hosting** | Donation / pay-what-you-can | Optional hosted server for non-technical families |
+| **Support & consulting** | Variable | Paid support for schools, foster groups, etc. |
+
+All revenue is reinvested in keeping the project free and improving on-device / local ML capabilities.
 
 ### 9.3 Differentiation messaging
-- “Bark charges $99/year and reads your child’s messages through their cloud. SproutShield alerts you to risks using on-device AI and keeps the rest private.”
+- “Bark charges $99/year and reads your child’s messages through their cloud. SproutShield is free, alerts you using on-device AI, and keeps the rest private.”
 - “Qustodio gives you controls but no insight into social chats. SproutShield gives you both — without storing everything.”
 
 ---
@@ -337,11 +360,12 @@ WebSocket channel: `/ws/families/:id` for live location and command push.
 
 ## 13. Open Questions / Decisions
 
-1. **Backend framework:** Next.js API routes (single repo with dashboard) vs. FastAPI (cleaner ML/alert pipelines)?
-2. **Cross-platform parent app:** Build only web dashboard for MVP, or also a native Android parent app?
+1. ✅ **Backend framework:** FastAPI chosen for clean ML/LLM integration and Docker simplicity.
+2. ✅ **Cross-platform parent app:** Web dashboard for MVP; native parent app deferred.
 3. **ML model source:** Use Google ML Kit toxicity classifier first, or train a custom TFLite model?
 4. **Push strategy:** FCM for convenience, or pure WebSocket to avoid Google services?
-5. **Monetization timing:** Launch paid cloud from day one, or only after self-hosted traction?
+5. **Docker variants:** Confirm which compose profiles we ship first (minimal, full, litellm-only).
+6. **Contributor outreach:** Which open-source parenting/digital-wellness projects should we collaborate with first?
 
 ---
 
