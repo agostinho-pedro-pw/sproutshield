@@ -1,5 +1,9 @@
 # SproutShield 🌱🛡️
 
+[![Android CI](https://github.com/jodendaal/sproutshield/actions/workflows/android.yml/badge.svg)](https://github.com/jodendaal/sproutshield/actions/workflows/android.yml)
+[![Windows CI](https://github.com/jodendaal/sproutshield/actions/workflows/windows.yml/badge.svg)](https://github.com/jodendaal/sproutshield/actions/workflows/windows.yml)
+[![Web / Server CI](https://github.com/jodendaal/sproutshield/actions/workflows/web.yml/badge.svg)](https://github.com/jodendaal/sproutshield/actions/workflows/web.yml)
+
 > **Grow safe. Stay connected.**
 
 SproutShield is a **free, open-source parental control platform** for Android. It helps families set healthy digital boundaries — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — while keeping the child's data as local and transparent as possible.
