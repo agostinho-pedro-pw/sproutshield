@@ -43,3 +43,4 @@ This document is for autonomous AI agents (Claude Code, Codex, OpenCode, Hermes 
 - Never commit secrets, API keys, or credentials.
 - Never reveal personal information about the project maintainer or users.
 - Never disable safety checks without an explicit, justified decision recorded in the issue.
+# Protected main branch test
