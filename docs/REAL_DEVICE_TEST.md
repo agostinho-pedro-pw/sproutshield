@@ -129,31 +129,36 @@ The child app needs the accessibility service to detect and block apps.
 
 ---
 
-## Step 10: Verify blocking on the device
+## Step 10: Sync the policy manually
 
-1. Wait up to 15 seconds for the background sync to fetch the new policy.
-2. Open the blocked app on the Android device.
-3. The app should be closed automatically and you should return to the home screen.
+1. In the child app, tap **Sync now**.
+2. You should see a message like `Policy v2 synced`.
+3. If it says `Policy failed`, check the custom base URL and that the device is online.
+
+---
+
+## Step 11: Verify blocking on the device
+
+1. Open the blocked app on the Android device.
+2. The app should be closed automatically and you should return to the home screen.
+3. The dashboard **Alerts** page should show a `blocked_app_attempt` alert.
 
 If it does not block immediately:
-* Pull down to refresh is not implemented yet; wait for the next WorkManager sync.
+* Tap **Sync now** in the child app to force a policy fetch.
 * Check the accessibility service is enabled.
 * Check the custom base URL is correct.
 
 ---
 
-## Step 11: Send a test alert
+## Step 12: Send a test alert
 
-The current MVP does not have a manual "send alert" button in the UI. Alerts are sent automatically when a blocked app is opened.
-
-After opening a blocked app:
-1. Wait a few seconds.
+1. In the child app, tap **Send test alert**.
 2. In the dashboard, go to **Alerts**.
-3. You should see an alert like `blocked_app_attempt`.
+3. You should see a `manual_test` alert.
 
 ---
 
-## Step 12: Check location
+## Step 13: Check location
 
 1. Make sure the child app has location permission.
 2. In the dashboard, go to **Location**.
