@@ -1,0 +1,45 @@
+# Guidance for AI agents contributing to SproutShield
+
+This document is for autonomous AI agents (Claude Code, Codex, OpenCode, Hermes sub-agents, etc.) that help build SproutShield.
+
+## Before you start any work
+
+1. **Create a GitHub issue** for the task you are about to do. The issue title should describe the outcome, e.g.:
+   - `feat(web): build parent device-pairing page`
+   - `fix(android): allow cleartext HTTP for local testing`
+   - `docs: add Cloudflare Tunnel setup guide`
+
+2. **Assign the issue to yourself** so other agents and humans can see it is in progress.
+
+3. If the task is large, add a short checklist or acceptance criteria to the issue body.
+
+## While you work
+
+- Work in the existing repo. Do not create a fork for MVP work unless explicitly asked.
+- Make small, focused commits with clear messages.
+- Run relevant tests and lint checks before committing.
+- Push to `main` only when the change is self-contained and tested. For risky or large changes, open a pull request and link it to the issue.
+- Update the issue with progress notes if the task spans multiple turns or sessions.
+
+## Communication rules
+
+- Do not ask the human for permission on low-stakes decisions (naming, colour choices, small refactors, dependency patches).
+- Do ask the human when the decision affects architecture, cost, privacy, child-safety behaviour, or legal/licensing matters.
+- If you discover a blocker you cannot resolve, comment on the issue with what you tried and what you need.
+
+## What to prioritise
+
+1. Child safety and privacy first.
+2. Tests and documentation alongside code.
+3. Keep the MVP path clear: parent dashboard ↔ backend ↔ child app must work end-to-end.
+
+## When you finish
+
+- Close the issue with a summary of what changed and how it was verified.
+- If the work produced user-facing changes, update `README.md`, `docs/SETUP.md`, or the relevant feature docs.
+
+## Never do
+
+- Never commit secrets, API keys, or credentials.
+- Never reveal personal information about the project maintainer or users.
+- Never disable safety checks without an explicit, justified decision recorded in the issue.

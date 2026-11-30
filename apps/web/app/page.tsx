@@ -1,8 +1,20 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
-    <main style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
-      <h1>SproutShield Parent Dashboard</h1>
-      <p>Welcome to the SproutShield parent dashboard.</p>
+    <main style={{ textAlign: "center", padding: "4rem 1rem" }}>
+      <h1 style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>🌱🛡️ SproutShield</h1>
+      <p style={{ fontSize: "1.25rem", color: "var(--muted)", maxWidth: 600, margin: "0 auto 2rem" }}>
+        Free, open-source parental controls that protect children online without spying on them.
+      </p>
+      <div style={{ display: "flex", gap: "1rem", justifyContent: "center" }}>
+        <Link href="/login" className="button">
+          Sign in
+        </Link>
+        <Link href="/register" className="button secondary">
+          Create account
+        </Link>
+      </div>
     </main>
-  )
+  );
 }

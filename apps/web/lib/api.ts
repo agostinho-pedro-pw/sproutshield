@@ -1,0 +1,83 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("sproutshield_token");
+}
+
+async function fetchJson(path: string, options: RequestInit = {}) {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      detail = body.detail || JSON.stringify(body);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+export const api = {
+  // Auth
+  register: (data: { email: string; password: string; name: string }) =>
+    fetchJson("/api/v1/auth/register", { method: "POST", body: JSON.stringify(data) }),
+  login: (email: string, password: string) =>
+    fetchJson("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ username: email, password }),
+    }),
+
+  // Families
+  createFamily: (name: string) =>
+    fetchJson("/api/v1/families", { method: "POST", body: JSON.stringify({ name }) }),
+  getFamily: (id: string) => fetchJson(`/api/v1/families/${id}`),
+
+  // Devices
+  generatePairingCode: (data: { family_id: string; name: string; platform: string }) =>
+    fetchJson("/api/v1/devices/pairing-code", { method: "POST", body: JSON.stringify(data) }),
+  getDevice: (id: string) => fetchJson(`/api/v1/devices/${id}`),
+  getDevicePolicy: (id: string) => fetchJson(`/api/v1/devices/${id}/policy`),
+  updateDevicePolicy: (id: string, policy: { version: number; rules: PolicyRule[] }) =>
+    fetchJson(`/api/v1/devices/${id}/policy`, { method: "PUT", body: JSON.stringify(policy) }),
+  getDeviceLocation: (id: string) => fetchJson(`/api/v1/devices/${id}/location`),
+
+  // Alerts
+  listAlerts: (familyId: string) => fetchJson(`/api/v1/families/${familyId}/alerts`),
+};
+
+export interface PolicyRule {
+  type: "app" | "web" | "time" | "location";
+  action: "block" | "allow" | "alert";
+  target?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface Family {
+  id: string;
+  name: string;
+  members: { id: string; user_id: string; role: string; name: string; email: string }[];
+  devices: { id: string; name: string; platform: string; child_user_id?: string }[];
+}
+
+export interface Alert {
+  id: string;
+  category: string;
+  severity: string;
+  summary: string;
+  created_at: string;
+  device_id: string;
+}

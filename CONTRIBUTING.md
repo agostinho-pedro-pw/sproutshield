@@ -6,6 +6,10 @@ Thanks for taking the time to contribute! SproutShield is a free, open-source pa
 
 Please read and follow our [Code of Conduct](./CODE_OF_CONDUCT.md).
 
+## Are you an AI agent?
+
+If you are an autonomous coding agent helping to build SproutShield, please read [AI_AGENTS.md](./AI_AGENTS.md) first. The short version: **create an issue and assign it to yourself before starting work**, commit often, and keep the MVP path working end-to-end.
+
 ## How can I contribute?
 
 ### Report bugs
