@@ -1,0 +1,209 @@
+using System.Net;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using SproutShield.ChildWindows.Core.Api;
+using SproutShield.ChildWindows.Core.Configuration;
+using SproutShield.ChildWindows.Core.Enforcement;
+using SproutShield.ChildWindows.Core.Location;
+using SproutShield.ChildWindows.Core.Models;
+using SproutShield.ChildWindows.Core.Security;
+
+namespace SproutShield.ChildWindows.Core.Worker;
+
+/// <summary>
+/// Background worker that orchestrates pairing, policy sync, location updates,
+/// check-ins, and enforcement.
+/// </summary>
+public sealed class AgentWorker : BackgroundService
+{
+    private readonly AgentSettings _settings;
+    private readonly AgentWorkerOptions _workerOptions;
+    private readonly ISproutShieldApiClient _apiClient;
+    private readonly ICredentialStore _credentialStore;
+    private readonly ILocationProvider _locationProvider;
+    private readonly IAppBlocker _appBlocker;
+    private readonly IWebBlocker _webBlocker;
+    private readonly ILogger<AgentWorker> _logger;
+
+    private Policy _cachedPolicy = new();
+
+    public AgentWorker(
+        IOptions<AgentSettings> settings,
+        IOptions<AgentWorkerOptions> workerOptions,
+        ISproutShieldApiClient apiClient,
+        ICredentialStore credentialStore,
+        ILocationProvider locationProvider,
+        IAppBlocker appBlocker,
+        IWebBlocker webBlocker,
+        ILogger<AgentWorker> logger)
+    {
+        _settings = settings?.Value ?? throw new ArgumentNullException(nameof(settings));
+        _workerOptions = workerOptions?.Value ?? new AgentWorkerOptions();
+        _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
+        _credentialStore = credentialStore ?? throw new ArgumentNullException(nameof(credentialStore));
+        _locationProvider = locationProvider ?? throw new ArgumentNullException(nameof(locationProvider));
+        _appBlocker = appBlocker ?? throw new ArgumentNullException(nameof(appBlocker));
+        _webBlocker = webBlocker ?? throw new ArgumentNullException(nameof(webBlocker));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    public bool IsPaired => _credentialStore.LoadAsync().GetAwaiter().GetResult() is not null;
+
+    /// <summary>
+    /// Pairs this device with the supplied code and persists the credentials.
+    /// </summary>
+    public async Task<PairingResult> PairAsync(string pairingCode, CancellationToken cancellationToken = default)
+    {
+        var result = await _apiClient.PairAsync(pairingCode, _workerOptions.DeviceName, cancellationToken);
+
+        await _credentialStore.SaveAsync(new CredentialSet
+        {
+            DeviceId = result.DeviceId,
+            AccessToken = result.AccessToken,
+            FamilyId = result.FamilyId,
+        }, cancellationToken);
+
+        _apiClient.SetAccessToken(result.AccessToken);
+        _logger.LogInformation("Device paired: {DeviceId}", result.DeviceId);
+        return result;
+    }
+
+    /// <summary>
+    /// Unpairs this device, removing locally stored credentials.
+    /// </summary>
+    public Task UnpairAsync(CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Unpairing device and clearing local credentials.");
+        return _credentialStore.ClearAsync(cancellationToken);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _logger.LogInformation("SproutShield child agent started. Base URL: {BaseUrl}", _settings.BaseUrl);
+
+        // Load existing credentials if available.
+        var credentials = await _credentialStore.LoadAsync(stoppingToken);
+        if (credentials is not null)
+        {
+            _apiClient.SetAccessToken(credentials.AccessToken);
+            _logger.LogInformation("Loaded credentials for device {DeviceId}", credentials.DeviceId);
+        }
+        else
+        {
+            _logger.LogInformation("No stored credentials. Waiting for pairing.");
+        }
+
+        var lastPolicySync = DateTime.MinValue;
+        var lastLocationUpdate = DateTime.MinValue;
+        var lastCheckIn = DateTime.MinValue;
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                credentials = await _credentialStore.LoadAsync(stoppingToken);
+
+                if (credentials is not null)
+                {
+                    _apiClient.SetAccessToken(credentials.AccessToken);
+
+                    if (ShouldRun(ref lastPolicySync, _settings.PolicySyncInterval))
+                        await SyncPolicyAsync(credentials.DeviceId, stoppingToken);
+
+                    if (ShouldRun(ref lastLocationUpdate, _settings.LocationUpdateInterval))
+                        await PostLocationAsync(credentials.DeviceId, stoppingToken);
+
+                    if (ShouldRun(ref lastCheckIn, _settings.CheckInInterval))
+                        await CheckInAsync(credentials.DeviceId, stoppingToken);
+
+                    if (_workerOptions.EnforcementEnabled)
+                        EnforcePolicy();
+                }
+                else
+                {
+                    _logger.LogDebug("Skipping sync: device is not paired.");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Unexpected error in agent worker loop.");
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+        }
+    }
+
+    private async Task SyncPolicyAsync(string deviceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var policy = await _apiClient.GetPolicyAsync(deviceId, cancellationToken);
+            _cachedPolicy = policy;
+            _logger.LogInformation("Policy synced: version {Version}", policy.Version);
+        }
+        catch (SproutShieldApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            _logger.LogError("Device token rejected. Pairing may have been revoked.");
+            await _credentialStore.ClearAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Policy sync failed.");
+        }
+    }
+
+    private async Task PostLocationAsync(string deviceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var location = await _locationProvider.GetLocationAsync(cancellationToken);
+            await _apiClient.PostLocationAsync(deviceId, location, cancellationToken);
+            _logger.LogDebug("Location posted: {Latitude}, {Longitude}", location.Latitude, location.Longitude);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Location update failed.");
+        }
+    }
+
+    private async Task CheckInAsync(string deviceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _apiClient.CheckInAsync(deviceId, cancellationToken);
+            _logger.LogDebug("Check-in posted for {DeviceId}", deviceId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Check-in failed.");
+        }
+    }
+
+    private void EnforcePolicy()
+    {
+        try
+        {
+            _appBlocker.Enforce(_cachedPolicy.AppRules);
+            _webBlocker.ApplyRules(_cachedPolicy.WebRules);
+        }
+        catch (PlatformNotSupportedException ex)
+        {
+            _logger.LogWarning(ex, "Enforcement is not supported on this platform.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Policy enforcement failed.");
+        }
+    }
+
+    private static bool ShouldRun(ref DateTime lastRun, TimeSpan interval)
+    {
+        var now = DateTime.UtcNow;
+        if (now - lastRun < interval)
+            return false;
+
+        lastRun = now;
+        return true;
+    }
+}

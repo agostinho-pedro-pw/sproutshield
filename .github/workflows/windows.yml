@@ -1,0 +1,45 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/child-windows/**'
+      - '.github/workflows/windows.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/child-windows/**'
+      - '.github/workflows/windows.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/child-windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore SproutShield.ChildWindows.sln
+
+      - name: Build solution
+        run: dotnet build SproutShield.ChildWindows.sln --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test SproutShield.ChildWindows.sln --configuration Release --no-build --verbosity normal
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sproutshield-child-windows-release
+          path: |
+            apps/child-windows/src/SproutShield.ChildWindows.Core/bin/Release/net8.0/
+            apps/child-windows/src/SproutShield.ChildWindows.Service/bin/Release/net8.0/
+          if-no-files-found: error

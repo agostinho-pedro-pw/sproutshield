@@ -7,12 +7,14 @@ on:
       - 'apps/web/**'
       - 'services/server/**'
       - 'docker-compose*.yml'
+      - '.github/workflows/web.yml'
   pull_request:
     branches: [main]
     paths:
       - 'apps/web/**'
       - 'services/server/**'
       - 'docker-compose*.yml'
+      - '.github/workflows/web.yml'
 
 jobs:
   server:
@@ -42,6 +44,11 @@ jobs:
         run: |
           pip install mypy
           mypy app || true
+
+      - name: Run tests
+        run: |
+          pip install pytest pytest-asyncio httpx
+          python -m pytest tests/ -v
 
       - name: Test server starts
         run: |
