@@ -32,12 +32,26 @@ Other profiles:
 
 See [docs/SETUP.md](./docs/SETUP.md) for details.
 
+## 🌐 Hosting options
+
+SproutShield is designed to be easy to self-host, but not every parent has a home server.
+
+- **Self-host at home** — Docker Compose on a PC, NAS, or Raspberry Pi.
+- **Self-host + Cloudflare Tunnel** — expose your home server securely without opening router ports or needing a static IP.
+- **Free cloud** — Oracle Cloud Always Free tier.
+- **Cheap cloud** — Fly.io or a Hetzner VPS from ~£4/month.
+- **Future managed service** — a donation/pay-what-you-can hosted option for non-technical parents.
+
+See [docs/HOSTING_OPTIONS.md](./docs/HOSTING_OPTIONS.md) for a full comparison and [docs/SETUP_CLOUDFLARE_TUNNEL.md](./docs/SETUP_CLOUDFLARE_TUNNEL.md) for a copy-paste remote-access guide.
+
 ## 📄 Documentation
 
 - [Product specification](./SPEC.md)
 - [Setup guide](./docs/SETUP.md)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [LLM integration](./docs/LLM_INTEGRATION.md)
+- [Hosting options](./docs/HOSTING_OPTIONS.md)
+- [Cloudflare Tunnel setup](./docs/SETUP_CLOUDFLARE_TUNNEL.md)
 
 ## 🛠️ Tech stack
 
