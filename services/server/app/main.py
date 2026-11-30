@@ -9,32 +9,24 @@ MVP endpoints for:
 - Optional LLM-powered risk analysis
 """
 
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./sproutshield.db")
-JWT_SECRET = os.getenv("JWT_SECRET", "change-me-in-production")
-CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
-LLM_ENABLED = os.getenv("LLM_ENABLED", "false").lower() == "true"
-LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:4000")
-LLM_MODEL = os.getenv("LLM_MODEL", "ollama/llama3.2")
-LLM_API_KEY = os.getenv("LLM_API_KEY", "sk-sproutshield-local")
-
+from app.core.config import settings
+from app.api.v1 import alerts, auth, devices, families
+from app.db.base import Base, check_database_connection, engine
 
 # ---------------------------------------------------------------------------
-# Models
+# Pydantic schemas
 # ---------------------------------------------------------------------------
+
 
 class HealthResponse(BaseModel):
     status: str = "ok"
+    db_connected: bool
     llm_enabled: bool
     version: str = "0.1.0"
 
@@ -69,11 +61,11 @@ class AlertPayload(BaseModel):
 # Lifespan (DB setup, etc.)
 # ---------------------------------------------------------------------------
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # TODO: create tables, run migrations
+    Base.metadata.create_all(bind=engine)
     yield
-    # TODO: close DB pool
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +81,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -100,66 +92,17 @@ app.add_middleware(
 # Routes
 # ---------------------------------------------------------------------------
 
+
 @app.get("/health", response_model=HealthResponse)
 async def health():
-    return HealthResponse(status="ok", llm_enabled=LLM_ENABLED)
+    return HealthResponse(
+        status="ok",
+        db_connected=check_database_connection(),
+        llm_enabled=settings.llm_enabled,
+    )
 
 
-@app.post("/api/v1/auth/register")
-async def register_parent():
-    # TODO: implement parent registration
-    raise HTTPException(status_code=501, detail="Not implemented yet")
-
-
-@app.post("/api/v1/auth/login")
-async def login_parent():
-    # TODO: implement JWT login
-    raise HTTPException(status_code=501, detail="Not implemented yet")
-
-
-@app.post("/api/v1/families")
-async def create_family():
-    # TODO: implement family creation
-    raise HTTPException(status_code=501, detail="Not implemented yet")
-
-
-@app.post("/api/v1/devices/pair", response_model=PairingResponse)
-async def pair_device(req: PairingRequest):
-    # TODO: validate pairing code, create device record, issue token
-    raise HTTPException(status_code=501, detail="Not implemented yet")
-
-
-@app.get("/api/v1/devices/{device_id}/policy", response_model=Policy)
-async def get_policy(device_id: str):
-    # TODO: fetch active policy for device
-    return Policy(version=1)
-
-
-@app.put("/api/v1/devices/{device_id}/policy")
-async def update_policy(device_id: str, policy: Policy):
-    # TODO: update policy, bump version
-    raise HTTPException(status_code=501, detail="Not implemented yet")
-
-
-@app.post("/api/v1/devices/{device_id}/alerts")
-async def ingest_alert(device_id: str, alert: AlertPayload):
-    # TODO: store alert, optionally run LLM analysis
-    return {"id": "alert-id-placeholder", "received": True}
-
-
-@app.get("/api/v1/families/{family_id}/alerts")
-async def list_alerts(family_id: str):
-    # TODO: list alerts for family
-    return []
-
-
-@app.get("/api/v1/devices/{device_id}/location")
-async def get_location(device_id: str):
-    # TODO: return latest location
-    return {"latitude": 0.0, "longitude": 0.0, "updated_at": None}
-
-
-@app.post("/api/v1/devices/{device_id}/check-in")
-async def check_in(device_id: str):
-    # TODO: record check-in
-    return {"received": True}
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(families.router, prefix="/api/v1")
+app.include_router(devices.router, prefix="/api/v1")
+app.include_router(alerts.router, prefix="/api/v1")

@@ -1,0 +1,48 @@
+from sqlalchemy.orm import Session
+
+from app.core.security import get_password_hash, verify_password
+from app.db.models import Family, FamilyMember, User
+
+
+def get_user(db: Session, user_id: str) -> User | None:
+    return db.query(User).filter(User.id == user_id).first()
+
+
+def get_user_by_email(db: Session, email: str) -> User | None:
+    return db.query(User).filter(User.email == email).first()
+
+
+def create_user(db: Session, email: str, password: str, name: str) -> User:
+    user = User(
+        email=email,
+        hashed_password=get_password_hash(password),
+        name=name,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def authenticate_user(db: Session, email: str, password: str) -> User | None:
+    user = get_user_by_email(db, email)
+    if not user:
+        return None
+    if not verify_password(password, user.hashed_password):
+        return None
+    return user
+
+
+def create_family(db: Session, name: str, owner_user_id: str) -> Family:
+    family = Family(name=name)
+    db.add(family)
+    db.flush()
+    member = FamilyMember(family_id=family.id, user_id=owner_user_id, role="parent")
+    db.add(member)
+    db.commit()
+    db.refresh(family)
+    return family
+
+
+def get_family(db: Session, family_id: str) -> Family | None:
+    return db.query(Family).filter(Family.id == family_id).first()

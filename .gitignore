@@ -43,3 +43,16 @@ Thumbs.db
 key.properties
 service-account.json
 google-services.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+services/server/sproutshield.db

@@ -1,0 +1,114 @@
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import Float, Integer, JSON, Column, DateTime, ForeignKey, String, Table, UniqueConstraint
+from sqlalchemy.orm import relationship
+
+from app.db.base import Base
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = Column(String, unique=True, index=True, nullable=False)
+    hashed_password = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+
+    memberships = relationship("FamilyMember", back_populates="user", cascade="all, delete-orphan")
+
+
+class Family(Base):
+    __tablename__ = "families"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name = Column(String, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+
+    members = relationship("FamilyMember", back_populates="family", cascade="all, delete-orphan")
+    devices = relationship("Device", back_populates="family", cascade="all, delete-orphan")
+    alerts = relationship("Alert", back_populates="family", cascade="all, delete-orphan")
+
+
+class FamilyMember(Base):
+    __tablename__ = "family_members"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    family_id = Column(String, ForeignKey("families.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    role = Column(String, nullable=False, default="parent")  # parent, child
+    joined_at = Column(DateTime, default=utc_now, nullable=False)
+
+    family = relationship("Family", back_populates="members")
+    user = relationship("User", back_populates="memberships")
+
+
+class Device(Base):
+    __tablename__ = "devices"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    family_id = Column(String, ForeignKey("families.id"), nullable=False)
+    child_user_id = Column(String, ForeignKey("users.id"), nullable=True)
+    name = Column(String, nullable=False)
+    platform = Column(String, nullable=False, default="android")
+    pairing_code = Column(String, unique=True, index=True, nullable=True)
+    pairing_code_expires_at = Column(DateTime, nullable=True)
+    access_token_hash = Column(String, unique=True, index=True, nullable=True)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
+
+    family = relationship("Family", back_populates="devices")
+    policy = relationship("Policy", back_populates="device", uselist=False, cascade="all, delete-orphan")
+    alerts = relationship("Alert", back_populates="device", cascade="all, delete-orphan")
+    locations = relationship("Location", back_populates="device", cascade="all, delete-orphan")
+
+
+class Policy(Base):
+    __tablename__ = "policies"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    device_id = Column(String, ForeignKey("devices.id"), unique=True, nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    rules = Column(JSON, default=list, nullable=False)
+    app_rules = Column(JSON, default=list, nullable=False)
+    web_rules = Column(JSON, default=list, nullable=False)
+    time_rules = Column(JSON, default=list, nullable=False)
+    location_rules = Column(JSON, default=list, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+
+    device = relationship("Device", back_populates="policy")
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    device_id = Column(String, ForeignKey("devices.id"), nullable=False)
+    family_id = Column(String, ForeignKey("families.id"), nullable=False)
+    category = Column(String, nullable=False)
+    severity = Column(String, nullable=False, default="medium")
+    summary = Column(String, nullable=False)
+    context = Column(String, nullable=True)
+    details = Column(String, nullable=True)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    acknowledged_at = Column(DateTime, nullable=True)
+
+    device = relationship("Device", back_populates="alerts")
+    family = relationship("Family", back_populates="alerts")
+
+
+class Location(Base):
+    __tablename__ = "locations"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    device_id = Column(String, ForeignKey("devices.id"), nullable=False)
+    latitude = Column(Float, nullable=False)
+    longitude = Column(Float, nullable=False)
+    timestamp = Column(DateTime, default=utc_now, nullable=False)
+
+    device = relationship("Device", back_populates="locations")

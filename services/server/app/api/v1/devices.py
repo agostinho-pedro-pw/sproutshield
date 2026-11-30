@@ -1,0 +1,219 @@
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_device, get_current_user, get_db
+from app.core.security import create_access_token
+from app.crud import get_family
+from app.db.models import Device, User
+from app.schemas import AlertPayload, Policy
+
+router = APIRouter(prefix="/devices", tags=["devices"])
+
+
+class PairingCodeRequest(BaseModel):
+    family_id: str
+    name: str = Field(..., min_length=1, max_length=100)
+    platform: str = "android"
+
+
+class PairingCodeResponse(BaseModel):
+    pairing_code: str
+    name: str
+    expires_at: datetime
+
+
+class PairDeviceRequest(BaseModel):
+    pairing_code: str = Field(..., min_length=6, max_length=16)
+    device_name: str = Field(..., min_length=1, max_length=100)
+
+
+class PairDeviceResponse(BaseModel):
+    device_id: str
+    access_token: str
+    family_id: str
+
+
+class LocationUpdate(BaseModel):
+    latitude: float
+    longitude: float
+
+
+def _generate_pairing_code() -> str:
+    return secrets.token_hex(3).upper()
+
+
+@router.post("/pairing-code", response_model=PairingCodeResponse, status_code=status.HTTP_201_CREATED)
+def generate_pairing_code(
+    payload: PairingCodeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    family = get_family(db, payload.family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    code = _generate_pairing_code()
+    expires_at = datetime.utcnow() + timedelta(hours=24)
+
+    device = Device(
+        family_id=family.id,
+        name=payload.name,
+        platform=payload.platform,
+        pairing_code=code,
+        pairing_code_expires_at=expires_at,
+    )
+    db.add(device)
+    db.commit()
+
+    return {"pairing_code": code, "name": device.name, "expires_at": expires_at}
+
+
+@router.post("/pair", response_model=PairDeviceResponse)
+def pair_device(payload: PairDeviceRequest, db: Session = Depends(get_db)):
+    device = db.query(Device).filter(Device.pairing_code == payload.pairing_code.upper()).first()
+    if not device:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid pairing code")
+
+    if device.pairing_code_expires_at and device.pairing_code_expires_at < datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="Pairing code expired")
+
+    if device.access_token_hash:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Device already paired")
+
+    device.name = payload.device_name
+    device.pairing_code = None
+    device.pairing_code_expires_at = None
+    device.access_token_hash = "paired"
+    db.commit()
+    db.refresh(device)
+
+    access_token = create_access_token(
+        subject=device.id,
+        extra_claims={"family_id": device.family_id, "device": True},
+    )
+
+    return {"device_id": device.id, "access_token": access_token, "family_id": device.family_id}
+
+
+@router.get("/{device_id}/location")
+def get_location(device_id: str, device: Device = Depends(get_current_device)):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    latest = device.locations[-1] if device.locations else None
+    if not latest:
+        return {"latitude": 0.0, "longitude": 0.0, "updated_at": None}
+    return {
+        "latitude": latest.latitude,
+        "longitude": latest.longitude,
+        "updated_at": latest.timestamp.isoformat(),
+    }
+
+
+@router.post("/{device_id}/location")
+def update_location(
+    device_id: str,
+    payload: LocationUpdate,
+    device: Device = Depends(get_current_device),
+    db: Session = Depends(get_db),
+):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    from app.db.models import Location
+
+    location = Location(device_id=device.id, latitude=payload.latitude, longitude=payload.longitude)
+    db.add(location)
+    db.commit()
+    return {"received": True}
+
+
+@router.get("/{device_id}/policy", response_model=Policy)
+def get_policy(device_id: str, device: Device = Depends(get_current_device)):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    policy = device.policy
+    if not policy:
+        return Policy(version=1)
+    return Policy(
+        version=policy.version,
+        rules=policy.rules or [],
+    )
+
+
+@router.put("/{device_id}/policy")
+def update_policy(
+    device_id: str,
+    payload: Policy,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+
+    family = get_family(db, device.family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    from app.db.models import Policy as PolicyModel
+
+    policy = device.policy
+    if not policy:
+        policy = PolicyModel(device_id=device.id, version=1)
+        db.add(policy)
+        db.flush()
+
+    policy.version += 1
+    policy.rules = [
+        {"type": rule.type, "action": rule.action, "target": rule.target, "details": rule.details}
+        for rule in payload.rules
+    ]
+
+    db.commit()
+    return {"version": policy.version}
+
+
+@router.post("/{device_id}/alerts", status_code=status.HTTP_201_CREATED)
+def ingest_alert(
+    device_id: str,
+    payload: AlertPayload,
+    device: Device = Depends(get_current_device),
+    db: Session = Depends(get_db),
+):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    from app.db.models import Alert
+
+    alert = Alert(
+        family_id=device.family_id,
+        device_id=device.id,
+        category=payload.category,
+        severity=payload.severity,
+        summary=payload.summary,
+        details=payload.details,
+    )
+    db.add(alert)
+    db.commit()
+    db.refresh(alert)
+
+    return {"id": alert.id, "received": True}
+
+
+@router.post("/{device_id}/check-in")
+def check_in(device_id: str, device: Device = Depends(get_current_device), db: Session = Depends(get_db)):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    device.last_check_in = datetime.utcnow()
+    db.commit()
+    return {"received": True}

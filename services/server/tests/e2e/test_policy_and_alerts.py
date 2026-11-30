@@ -1,0 +1,96 @@
+def _auth_header(client, email="parent@example.com", password="secure-password", name="Parent"):
+    client.post("/api/v1/auth/register", json={"email": email, "password": password, "name": name})
+    response = client.post("/api/v1/auth/login", data={"username": email, "password": password})
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def _create_family(client, headers, name="The Smiths"):
+    response = client.post("/api/v1/families", json={"name": name}, headers=headers)
+    return response.json()["id"]
+
+
+def _pair_device(client, headers, family_id, name="Kid phone"):
+    code_response = client.post(
+        "/api/v1/devices/pairing-code",
+        json={"family_id": family_id, "name": name, "platform": "android"},
+        headers=headers,
+    )
+    pair_response = client.post(
+        "/api/v1/devices/pair",
+        json={"pairing_code": code_response.json()["pairing_code"], "device_name": name},
+    )
+    return pair_response.json()
+
+
+def test_get_device_policy_requires_device_token(client):
+    response = client.get("/api/v1/devices/some-id/policy")
+    assert response.status_code == 401
+
+
+def test_get_device_policy_returns_default_policy(client):
+    headers = _auth_header(client)
+    family_id = _create_family(client, headers)
+    pair = _pair_device(client, headers, family_id)
+
+    response = client.get(
+        f"/api/v1/devices/{pair['device_id']}/policy",
+        headers={"Authorization": f"Bearer {pair['access_token']}"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "version" in data
+    assert "rules" in data
+
+
+def test_update_device_policy_requires_parent_auth(client):
+    response = client.put("/api/v1/devices/some-id/policy", json={"version": 2})
+    assert response.status_code == 401
+
+
+def test_device_check_in_requires_device_token(client):
+    response = client.post("/api/v1/devices/some-id/check-in")
+    assert response.status_code == 401
+
+
+def test_device_check_in_accepts_device_token(client):
+    headers = _auth_header(client)
+    family_id = _create_family(client, headers)
+    pair = _pair_device(client, headers, family_id)
+
+    response = client.post(
+        f"/api/v1/devices/{pair['device_id']}/check-in",
+        headers={"Authorization": f"Bearer {pair['access_token']}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["received"] is True
+
+
+def test_ingest_alert_requires_device_token(client):
+    response = client.post("/api/v1/devices/some-id/alerts", json={"category": "bullying"})
+    assert response.status_code == 401
+
+
+def test_ingest_alert_accepts_device_token(client):
+    headers = _auth_header(client)
+    family_id = _create_family(client, headers)
+    pair = _pair_device(client, headers, family_id)
+
+    response = client.post(
+        f"/api/v1/devices/{pair['device_id']}/alerts",
+        json={
+            "category": "bullying",
+            "severity": "high",
+            "summary": "Detected concerning message",
+            "details": "Detailed context here",
+        },
+        headers={"Authorization": f"Bearer {pair['access_token']}"},
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["received"] is True
+    assert "id" in data
+
+
+def test_list_alerts_requires_parent_auth(client):
+    response = client.get("/api/v1/families/some-id/alerts")
+    assert response.status_code == 401
