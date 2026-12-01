@@ -1,6 +1,7 @@
 # Minimal SproutShield stack
 # Runs: FastAPI backend + Next.js web dashboard + SQLite volume
-# No LLM services — on-device ML only.
+# Optional LLM: set LLM_ENABLED=true and point LLM_BASE_URL/LLM_MODEL/LLM_API_KEY
+# at a LiteLLM or OpenAI-compatible proxy.
 
 services:
   server:
@@ -17,7 +18,10 @@ services:
       - DATABASE_URL=sqlite:////data/sproutshield.db
       - CORS_ORIGINS=http://localhost:3000,http://localhost:3001
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
-      - LLM_ENABLED=false
+      - LLM_ENABLED=${LLM_ENABLED:-false}
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://localhost:4000}
+      - LLM_MODEL=${LLM_MODEL:-ollama/llama3.2}
+      - LLM_API_KEY=${LLM_API_KEY:-}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s

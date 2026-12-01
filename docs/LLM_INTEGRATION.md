@@ -1,12 +1,12 @@
 # LLM Integration in SproutShield
 
-SproutShield uses LLMs **only for risk analysis**, never for storing or reading full message histories. LLMs are entirely optional — the app works without them using on-device ML.
+SproutShield uses LLMs **only for risk analysis**, never for storing or reading full message histories. LLMs are entirely optional — the app works without them using on-device keyword/slang detection.
 
 ## Why use an LLM?
 
-On-device models are small and fast but can miss nuance. A lightweight LLM can:
+On-device detection is fast and private but can miss nuance. A lightweight LLM can:
 
-- Better classify context (e.g., distinguishing a joke from genuine bullying).
+- Better classify context (e.g., distinguishing a joke from genuine grooming).
 - Reduce false positives.
 - Provide a short explanation for the parent.
 
@@ -36,7 +36,7 @@ Supported models are configured in `services/litellm/config.yaml`.
 
 ### Option 3: No LLM
 
-Run the minimal stack. Risk detection uses TensorFlow Lite / ML Kit on the device.
+Run the minimal stack. Risk detection uses keyword/slang matching on the device and server.
 
 ```bash
 ./scripts/setup.sh minimal
@@ -44,28 +44,55 @@ Run the minimal stack. Risk detection uses TensorFlow Lite / ML Kit on the devic
 
 ## What gets sent to the LLM?
 
-Only a **short, anonymized snippet** plus category context. Example:
+Only a **short snippet** plus a system prompt. Example request to `POST /api/v1/llm/analyze`:
 
 ```json
 {
-  "category": "cyberbullying",
-  "snippet": "A classmate said: 'everyone hates you, just disappear'",
-  "language": "en"
+  "text": "A stranger asked a 13-year-old to send photos and keep it secret."
+}
+```
+
+Response:
+
+```json
+{
+  "risk_level": "HIGH",
+  "reasoning": "A stranger soliciting photos from a minor...",
+  "raw_response": "...",
+  "model": "ollama/llama3.2"
 }
 ```
 
 Full chat logs, contact names, and browsing history are never sent.
 
-## Prompt template
+## API endpoints
 
-The backend uses a structured prompt similar to:
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/v1/llm/analyze` | Analyze arbitrary text (parent auth) |
+| `POST` | `/api/v1/llm/alerts/{alert_id}/analyze` | Analyze an existing alert (parent auth) |
 
+## Testing locally with an existing LiteLLM proxy
+
+If you already have a LiteLLM proxy running (e.g., `http://192.168.1.224:4000`):
+
+```bash
+cd services/server
+source .venv/bin/activate
+LLM_ENABLED=true \
+  LLM_BASE_URL=http://192.168.1.224:4000 \
+  LLM_MODEL=Kimi-K2.6 \
+  LLM_API_KEY=$LITELLM_MASTER_KEY \
+  uvicorn app.main:app --reload
 ```
-You are a child-safety classifier. Analyze the following anonymized message snippet.
-Return JSON only: {"risk": true/false, "severity": "low|medium|high", "reason": "..."}
 
-Snippet: {snippet}
-Category of concern: {category}
+Then test:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/llm/analyze \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"text":"A stranger asked a 13-year-old to send photos and keep it secret."}'
 ```
 
 ## Cost awareness
@@ -80,9 +107,9 @@ We recommend starting with Ollama or Groq to keep costs low.
 
 If the LLM is unavailable or slow:
 
-1. Use the on-device model’s score.
-2. Queue the alert for retry.
-3. Notify the parent anyway if the on-device score is high.
+1. The endpoint returns `503 Service Unavailable` or `502 Bad Gateway`.
+2. The dashboard can still show the raw alert.
+3. Future work: queue alerts for retry and surface a warning to parents.
 
 ## Configuration reference
 
@@ -91,4 +118,4 @@ If the LLM is unavailable or slow:
 | `LLM_ENABLED` | `false` | Enable LLM analysis |
 | `LLM_BASE_URL` | `http://localhost:4000` | LiteLLM/Ollama endpoint |
 | `LLM_MODEL` | `ollama/llama3.2` | Model identifier |
-| `LLM_API_KEY` | `sk-sproutshield-local` | API key for LiteLLM proxy |
+| `LLM_API_KEY` | (empty) | API key for LiteLLM proxy |
