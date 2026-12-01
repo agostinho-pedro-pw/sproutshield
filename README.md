@@ -3,6 +3,7 @@
 [![Android CI](https://github.com/jodendaal/sproutshield/actions/workflows/android.yml/badge.svg)](https://github.com/jodendaal/sproutshield/actions/workflows/android.yml)
 [![Windows CI](https://github.com/jodendaal/sproutshield/actions/workflows/windows.yml/badge.svg)](https://github.com/jodendaal/sproutshield/actions/workflows/windows.yml)
 [![Web / Server CI](https://github.com/jodendaal/sproutshield/actions/workflows/web.yml/badge.svg)](https://github.com/jodendaal/sproutshield/actions/workflows/web.yml)
+[![GitHub Pages](https://img.shields.io/badge/Website-sproutshield.github.io%2Fsproutshield-10b981)](https://jodendaal.github.io/sproutshield/)
 
 > **Grow safe. Stay connected.**
 
