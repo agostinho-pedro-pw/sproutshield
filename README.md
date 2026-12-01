@@ -68,6 +68,7 @@ See [docs/HOSTING_OPTIONS.md](./docs/HOSTING_OPTIONS.md) for a full comparison a
 - [Setup guide](./docs/SETUP.md)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [LLM integration](./docs/LLM_INTEGRATION.md)
+- [On-device ML](./docs/ON_DEVICE_ML.md)
 - [Hosting options](./docs/HOSTING_OPTIONS.md)
 - [Cloudflare Tunnel setup](./docs/SETUP_CLOUDFLARE_TUNNEL.md)
 
