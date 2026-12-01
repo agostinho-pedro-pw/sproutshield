@@ -57,9 +57,9 @@ async def analyze_risk(text: str) -> dict:
             )
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            raise LLMError(f"LLM request failed ({exc.response.status_code}): {exc.response.text}")
+            raise LLMError(f"LLM request failed ({exc.response.status_code}): {exc.response.text}") from exc
         except httpx.RequestError as exc:
-            raise LLMError(f"LLM request error: {exc}")
+            raise LLMError(f"LLM request error: {exc}") from exc
 
     data = response.json()
     content = data["choices"][0]["message"]["content"]
