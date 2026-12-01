@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  # Manual release from the GitHub Actions tab
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        default: 'latest'
+      prerelease:
+        description: 'Mark as prerelease'
+        type: boolean
+        required: true
+        default: true
+
+  # Automatic release when a version tag is pushed
+  push:
+    tags:
+      - 'v*.*.*'
+    branches:
+      - main
+    paths:
+      - 'apps/child-android/**'
+      - 'apps/child-windows/**'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/windows.yml'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve tag
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update latest tag (for rolling releases)
+        if: steps.resolve.outputs.tag == 'latest'
+        run: |
+          git tag -f latest
+          git push -f origin latest
+
+      - name: Download latest Android debug APK
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: android.yml
+          branch: main
+          name: sproutshield-child-android-debug
+          path: ./artifacts/android
+          if_no_artifact_found: fail
+
+      - name: Download latest Windows release artifacts
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: windows.yml
+          branch: main
+          name: sproutshield-child-windows-release
+          path: ./artifacts/windows
+          if_no_artifact_found: fail
+
+      - name: Package Windows artifacts
+        run: |
+          mkdir -p ./release
+          find ./artifacts/android -name '*.apk' -exec cp {} ./release/ \;
+          cd ./artifacts/windows
+          zip -r ../../release/sproutshield-child-windows-release.zip .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.resolve.outputs.tag }}
+          name: SproutShield ${{ steps.resolve.outputs.tag }}
+          body: |
+            Automated release for SproutShield.
+
+            ## Downloads
+            - **Android debug APK**: `app-debug.apk`
+            - **Windows agent**: `sproutshield-child-windows-release.zip`
+
+            ## Notes
+            - The Android APK is a debug build for local testing.
+            - The Windows build is a self-contained .NET 8 release; run the Service or Tray executable.
+            - See [docs/REAL_DEVICE_TEST.md](https://github.com/jodendaal/sproutshield/blob/main/docs/REAL_DEVICE_TEST.md) for setup instructions.
+          prerelease: ${{ steps.resolve.outputs.prerelease == 'true' }}
+          files: ./release/*
+          fail_on_unmatched_files: true

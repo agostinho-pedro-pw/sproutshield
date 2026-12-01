@@ -40,6 +40,15 @@ See [docs/SETUP.md](./docs/SETUP.md) for details.
 
 See [docs/REAL_DEVICE_TEST.md](./docs/REAL_DEVICE_TEST.md) for a step-by-step guide to register, pair, block apps, and view alerts end-to-end.
 
+## 📦 Download prebuilt apps
+
+Every successful build on `main` is published as a rolling **latest** release:
+
+- **Android debug APK** — install directly on a phone/tablet for testing.
+- **Windows agent** — run on a child's Windows PC.
+
+Get them from the [Releases](https://github.com/jodendaal/sproutshield/releases) page. Tagged releases (`v*.*.*`) are marked stable; `latest` is a prerelease snapshot.
+
 ## 🌐 Hosting options
 
 SproutShield is designed to be easy to self-host, but not every parent has a home server.
