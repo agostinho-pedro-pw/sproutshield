@@ -147,6 +147,32 @@ def get_policy(device_id: str, device: Device = Depends(get_current_device)):
     )
 
 
+@router.get("/{device_id}/policy/parent", response_model=Policy)
+def get_policy_as_parent(
+    device_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+
+    family = get_family(db, device.family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    policy = device.policy
+    if not policy:
+        return Policy(version=1)
+    return Policy(
+        version=policy.version,
+        rules=policy.rules or [],
+    )
+
+
 @router.put("/{device_id}/policy")
 def update_policy(
     device_id: str,

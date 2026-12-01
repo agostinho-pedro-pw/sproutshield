@@ -55,6 +55,14 @@ class FamilyMember(Base):
     family = relationship("Family", back_populates="members")
     user = relationship("User", back_populates="memberships")
 
+    @property
+    def name(self) -> str:
+        return self.user.name if self.user else ""
+
+    @property
+    def email(self) -> str:
+        return self.user.email if self.user else ""
+
 
 class Device(Base):
     __tablename__ = "devices"

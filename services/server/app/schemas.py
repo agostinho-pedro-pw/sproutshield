@@ -28,9 +28,31 @@ class FamilyCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
 
 
+class FamilyMemberOut(BaseModel):
+    id: str
+    name: str
+    email: str
+    role: str
+
+    class Config:
+        from_attributes = True
+
+
+class DeviceOut(BaseModel):
+    id: str
+    name: str
+    platform: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class FamilyOut(BaseModel):
     id: str
     name: str
+    members: list[FamilyMemberOut] = []
+    devices: list[DeviceOut] = []
 
     class Config:
         from_attributes = True
