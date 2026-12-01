@@ -1,0 +1,10 @@
+SproutShield
+
+This project uses Lighthouse Keeper, an on-device child-safety text classifier
+developed by Prosperity Technologies and licensed under the Apache License 2.0.
+
+- Model: https://huggingface.co/Prosperitytech/lighthouse-keeper
+- Source: https://github.com/prosperitytechoss/lighthouse
+
+The Kotlin SentencePiece tokenizer implementation in this project is adapted
+from the Lighthouse Android app.

@@ -44,6 +44,11 @@ key.properties
 service-account.json
 google-services.json
 
+# Lighthouse Keeper model files (downloaded by scripts/fetch-keeper.sh)
+apps/child-android/app/src/main/assets/keeper.onnx
+apps/child-android/app/src/main/assets/keeper.spm
+apps/child-android/app/src/main/assets/keeper.json
+
 # Python
 __pycache__/
 *.py[cod]

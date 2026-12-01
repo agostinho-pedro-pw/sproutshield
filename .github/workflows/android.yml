@@ -32,6 +32,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Download Lighthouse Keeper model
+        run: bash scripts/fetch-keeper.sh
+
       - name: Build debug APK
         run: gradle assembleDebug
 

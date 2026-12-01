@@ -116,6 +116,13 @@ Make sure your phone is on the same network and use the machine’s LAN IP, not 
 
 ## Next steps
 
+- Download the on-device ML model for the child app:
+
+  ```bash
+  ./scripts/fetch-keeper.sh
+  ```
+
 - Read [ARCHITECTURE.md](./ARCHITECTURE.md)
 - Read [LLM_INTEGRATION.md](./LLM_INTEGRATION.md)
+- Read [ON_DEVICE_ML.md](./ON_DEVICE_ML.md)
 - Open Android Studio in `apps/child-android/`

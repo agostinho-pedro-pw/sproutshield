@@ -82,6 +82,7 @@ dependencies {
     // On-device ML
     implementation("org.tensorflow:tensorflow-lite:2.16.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.0")
 
     // Tests
     testImplementation("junit:junit:4.13.2")

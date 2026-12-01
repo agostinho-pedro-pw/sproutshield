@@ -115,6 +115,38 @@ The on-device path handles the vast majority of cases privately. The server-side
 - the device score is `review` and the parent has opted in, or
 - the device model is unavailable.
 
+## Implementation in SproutShield
+
+The Android app now includes:
+- `TextRiskAnalyzer` in `com.sproutshield.child.ml` — loads `keeper.onnx` and `keeper.spm` from assets and runs inference with ONNX Runtime Mobile.
+- `KeeperTokenizer` — a pure-Kotlin SentencePiece tokenizer (adapted from the Lighthouse project).
+- A manual "Analyse message" test UI on the home screen.
+- Auto-alert to the parent dashboard when a `high` severity risk is detected.
+
+### Download the model
+
+```bash
+./scripts/fetch-keeper.sh
+```
+
+This downloads the model files into `apps/child-android/app/src/main/assets/`. The files are gitignored to keep the repository small.
+
+### Run tests
+
+Unit tests (tokenizer only):
+
+```bash
+cd apps/child-android
+gradle testDebugUnitTest
+```
+
+Instrumentation tests (full classifier, requires device/emulator):
+
+```bash
+cd apps/child-android
+gradle connectedAndroidTest
+```
+
 ## Privacy promise
 
 Never collect real child conversations to train models. Use public models, synthetic data, or federated learning. The child's raw text should stay on the device unless the parent explicitly chooses otherwise.

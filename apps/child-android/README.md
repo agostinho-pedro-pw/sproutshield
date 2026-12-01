@@ -11,6 +11,8 @@ This is the Android app that runs on the child's device. It enforces rules local
 - **Alert reporting** — helper that POSTs alerts to `/devices/{id}/alerts`.
 - **Mock backend** — built-in mock API lets you test pairing without a real server.
 
+- **On-device risk analysis** — Lighthouse Keeper text classifier runs locally and alerts on high-risk content.
+
 ## Tech stack
 
 - Kotlin
@@ -20,6 +22,7 @@ This is the Android app that runs on the child's device. It enforces rules local
 - WorkManager
 - FusedLocationProvider
 - AccessibilityService
+- ONNX Runtime Mobile
 
 ## Project structure
 
@@ -47,6 +50,11 @@ app/src/main/java/com/sproutshield/child/
 │   ├── AlertReporter.kt               # Fire-and-forget alerts
 │   ├── PolicyCache.kt                 # In-memory active policy
 │   └── BootReceiver.kt                # Reschedule sync after reboot
+├── ml/
+│   ├── TextRiskAnalyzer.kt            # Lighthouse Keeper ONNX inference
+│   ├── KeeperTokenizer.kt             # Pure-Kotlin SentencePiece tokenizer
+│   ├── LighthouseConfig.kt            # Model categories/levels
+│   └── RiskResult.kt                  # Analysis result
 └── ui/
     ├── pairing/
     │   ├── PairingScreen.kt
@@ -58,10 +66,16 @@ app/src/main/java/com/sproutshield/child/
 
 ## Build
 
-1. Open `apps/child-android` in Android Studio (Ladybug or newer recommended).
-2. Sync Gradle.
-3. Select an Android 9+ (API 28+) device or emulator.
-4. Click **Run**.
+1. Download the on-device ML model:
+
+   ```bash
+   ../../scripts/fetch-keeper.sh
+   ```
+
+2. Open `apps/child-android` in Android Studio (Ladybug or newer recommended).
+3. Sync Gradle.
+4. Select an Android 9+ (API 28+) device or emulator.
+5. Click **Run**.
 
 ### Command line
 
@@ -125,5 +139,5 @@ Unit tests cover:
 - Screen-time limits and schedules
 - VPN-based web filtering
 - Geofences
-- On-device risk analysis
+- Accessibility-service screen-text capture feeding Lighthouse Keeper
 - Tamper resistance and uninstall protection
