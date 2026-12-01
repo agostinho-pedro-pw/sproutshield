@@ -109,7 +109,8 @@ fun HomeScreen(
     }
 
     fun analyzeTestMessage() {
-        if (analyzer == null) {
+        val currentAnalyzer = analyzer
+        if (currentAnalyzer == null) {
             riskStatus = "Model not loaded. Run scripts/fetch-keeper.sh and rebuild."
             return
         }
@@ -120,7 +121,7 @@ fun HomeScreen(
         isAnalyzing = true
         riskStatus = null
         scope.launch {
-            val result = analyzer.analyze(testMessage)
+            val result = currentAnalyzer.analyze(testMessage)
             isAnalyzing = false
             riskStatus = if (result != null) {
                 if (result.severity == "high") {
