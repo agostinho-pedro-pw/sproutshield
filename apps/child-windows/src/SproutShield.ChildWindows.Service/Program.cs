@@ -61,7 +61,7 @@ public static class Program
             var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
             return TextRiskAnalyzer.Create(modelPath, logger);
         });
-        builder.Services.AddSingleton<IScreenTextSource, UiAutomationTextSource>();
+        builder.Services.AddSingleton<IScreenTextSource, NoOpScreenTextSource>();
         builder.Services.AddSingleton<ScreenTextAnalyzer>(sp =>
         {
             var analyzer = sp.GetService<TextRiskAnalyzer?>();

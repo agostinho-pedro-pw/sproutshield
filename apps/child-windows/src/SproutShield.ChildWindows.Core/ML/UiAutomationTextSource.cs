@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Automation;
 
-namespace SproutShield.ChildWindows.Service;
-
-using SproutShield.ChildWindows.Core.ML;
+namespace SproutShield.ChildWindows.Core.ML;
 
 /// <summary>
 /// UI Automation-based screen text capture for Windows.

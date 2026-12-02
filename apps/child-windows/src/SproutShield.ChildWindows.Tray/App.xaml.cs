@@ -67,6 +67,8 @@ public partial class App : Application
             return new SqliteOfflineAlertStore(dbPath);
         });
         services.AddSingleton<IAlertReporter, AlertReporter>();
+        services.AddSingleton<IScreenTextSource, UiAutomationTextSource>();
+        services.AddSingleton<TrayScreenTextWorker>();
         services.AddSingleton(sp =>
         {
             var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
@@ -100,6 +102,9 @@ public partial class App : Application
 
         Services = services.BuildServiceProvider();
 
+        var screenWorker = Services.GetRequiredService<TrayScreenTextWorker>();
+        screenWorker.Start();
+
         InitializeTrayIcon();
 
         // Do not show the main window on startup; user opens it from the tray menu.
@@ -115,6 +120,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Services.GetRequiredService<TrayScreenTextWorker>().Dispose();
         _notifyIcon?.Dispose();
         base.OnExit(e);
     }

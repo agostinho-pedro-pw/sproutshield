@@ -1,0 +1,90 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows.Threading;
+using Microsoft.Extensions.Logging;
+using SproutShield.ChildWindows.Core.ML;
+using SproutShield.ChildWindows.Core.Models;
+using SproutShield.ChildWindows.Core.Reporting;
+
+namespace SproutShield.ChildWindows.Tray;
+
+/// <summary>
+/// Runs inside the user session and periodically captures on-screen text
+/// (via UI Automation) for on-device risk analysis.
+/// </summary>
+public sealed class TrayScreenTextWorker : IDisposable
+{
+    private readonly TextRiskAnalyzer? _analyzer;
+    private readonly IScreenTextSource _textSource;
+    private readonly IAlertReporter _alertReporter;
+    private readonly ILogger<TrayScreenTextWorker>? _logger;
+    private readonly DispatcherTimer _timer;
+    private string _lastFingerprint = string.Empty;
+
+    public TrayScreenTextWorker(
+        TextRiskAnalyzer? analyzer,
+        IScreenTextSource textSource,
+        IAlertReporter alertReporter,
+        ILogger<TrayScreenTextWorker>? logger = null)
+    {
+        _analyzer = analyzer;
+        _textSource = textSource;
+        _alertReporter = alertReporter;
+        _logger = logger;
+        _timer = new DispatcherTimer(
+            TimeSpan.FromSeconds(5),
+            DispatcherPriority.Background,
+            async (_, _) => await OnTickAsync(),
+            Dispatcher.CurrentDispatcher);
+    }
+
+    public void Start() => _timer.Start();
+
+    private async Task OnTickAsync()
+    {
+        try
+        {
+            if (_analyzer is null)
+                return;
+
+            var snapshot = await _textSource.CaptureAsync();
+            if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Text))
+                return;
+
+            var fingerprint = Fingerprint(snapshot.Text);
+            if (fingerprint == _lastFingerprint)
+                return;
+            _lastFingerprint = fingerprint;
+
+            var result = await Task.Run(() => _analyzer.Analyze(snapshot.Text));
+            if (result is null)
+                return;
+
+            if (result.Severity is not ("high" or "review"))
+                return;
+
+            await _alertReporter.ReportAsync(new AlertPayload
+            {
+                Category = "risk_detected",
+                Severity = result.Severity,
+                Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
+                Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Tray screen text analysis failed");
+        }
+    }
+
+    private static string Fingerprint(string text)
+    {
+        var normalized = text.ToLowerInvariant();
+        normalized = Regex.Replace(normalized, @"\s+", " ").Trim();
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+        return Convert.ToHexString(hash)[..16];
+    }
+
+    public void Dispose() => _timer.Stop();
+}
