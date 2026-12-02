@@ -6,7 +6,9 @@ using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.Configuration;
 using SproutShield.ChildWindows.Core.Enforcement;
 using SproutShield.ChildWindows.Core.Location;
+using SproutShield.ChildWindows.Core.ML;
 using SproutShield.ChildWindows.Core.Models;
+using SproutShield.ChildWindows.Core.Reporting;
 using SproutShield.ChildWindows.Core.Security;
 
 namespace SproutShield.ChildWindows.Core.Worker;
