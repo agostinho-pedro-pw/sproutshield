@@ -39,7 +39,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "launchtray"; Description: "Launch SproutShield tray app after installation"; GroupDescription: "Additional tasks:"; Flags: unchecked
 
 [Files]
+; Published Service + Tray binaries and dependencies
 Source: ".\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Lighthouse Keeper model (fallback in case publish did not include it)
+Source: "..\..\..\..\..\keeper\*"; DestDir: "{app}\keeper"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\SproutShield Child Tray"; Filename: "{app}\SproutShield.ChildWindows.Tray.exe"

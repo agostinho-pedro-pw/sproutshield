@@ -14,17 +14,16 @@ namespace SproutShield.ChildWindows.Core.Api;
 public sealed class SproutShieldApiClient : ISproutShieldApiClient
 {
     private readonly HttpClient _httpClient;
-    private readonly AgentSettings _settings;
     private readonly ILogger<SproutShieldApiClient> _logger;
+    private string _baseUrl;
     private string? _accessToken;
 
     public SproutShieldApiClient(HttpClient httpClient, IOptions<AgentSettings> options, ILogger<SproutShieldApiClient> logger)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-        _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _baseUrl = NormalizeBaseUrl(options?.Value.BaseUrl ?? "http://localhost:8000");
 
-        _httpClient.BaseAddress = BuildBaseUri(_settings.BaseUrl);
         _httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
     }
 
@@ -35,7 +34,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
 
     public void SetBaseUrl(string baseUrl)
     {
-        _httpClient.BaseAddress = BuildBaseUri(baseUrl);
+        _baseUrl = NormalizeBaseUrl(baseUrl);
     }
 
     public async Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default)
@@ -46,7 +45,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
             DeviceName = deviceName,
         };
 
-        var response = await _httpClient.PostAsJsonAsync($"/api/v1/devices/pair", request, cancellationToken);
+        var response = await _httpClient.PostAsJsonAsync(MakeUri("/api/v1/devices/pair"), request, cancellationToken);
         await ThrowIfErrorAsync(response, cancellationToken);
 
         var result = await response.Content.ReadFromJsonAsync<PairingResult>(cancellationToken: cancellationToken);
@@ -58,7 +57,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
 
     public async Task<Policy> GetPolicyAsync(string deviceId, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.GetAsync($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/policy", cancellationToken);
+        var response = await _httpClient.GetAsync(MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/policy"), cancellationToken);
         await ThrowIfErrorAsync(response, cancellationToken);
 
         var policy = await response.Content.ReadFromJsonAsync<Policy>(cancellationToken: cancellationToken);
@@ -68,7 +67,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
     public async Task<bool> PostLocationAsync(string deviceId, LocationUpdate location, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/location",
+            MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/location"),
             location,
             cancellationToken);
 
@@ -84,7 +83,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
     public async Task<bool> CheckInAsync(string deviceId, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsync(
-            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/check-in",
+            MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/check-in"),
             null,
             cancellationToken);
 
@@ -100,7 +99,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
     public async Task<AlertResponse?> PostAlertAsync(string deviceId, AlertPayload alert, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/alerts",
+            MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/alerts"),
             alert,
             cancellationToken);
 
@@ -111,6 +110,23 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         }
 
         return await response.Content.ReadFromJsonAsync<AlertResponse>(cancellationToken: cancellationToken);
+    }
+
+    private Uri MakeUri(string relativePath)
+    {
+        var trimmed = relativePath.TrimStart('/');
+        return new Uri($"{_baseUrl}/{trimmed}", UriKind.Absolute);
+    }
+
+    private static string NormalizeBaseUrl(string baseUrl)
+    {
+        var trimmed = (baseUrl ?? "http://localhost:8000").Trim().TrimEnd('/');
+        if (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = "http://" + trimmed;
+        }
+        return trimmed;
     }
 
     private async Task<HttpResponseMessage> SendAuthorizedAsync(Func<HttpRequestMessage> requestFactory, CancellationToken cancellationToken)
@@ -134,12 +150,6 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
             $"Request to {response.RequestMessage?.RequestUri} failed with {(int)response.StatusCode}: {body}",
             response.StatusCode,
             body);
-    }
-
-    private static Uri BuildBaseUri(string baseUrl)
-    {
-        var trimmed = (baseUrl ?? "http://localhost:8000").TrimEnd('/');
-        return new Uri(trimmed, UriKind.Absolute);
     }
 }
 

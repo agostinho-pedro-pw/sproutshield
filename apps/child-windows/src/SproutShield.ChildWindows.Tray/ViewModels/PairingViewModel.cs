@@ -165,6 +165,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         }
 
         IsBusy = true;
+        StatusMessage = $"Pairing with {ServerUrl} ...";
         try
         {
             var result = await _apiClient.PairAsync(PairingCode, DeviceName);
