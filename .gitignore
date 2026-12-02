@@ -48,6 +48,7 @@ google-services.json
 apps/child-android/app/src/main/assets/keeper.onnx
 apps/child-android/app/src/main/assets/keeper.spm
 apps/child-android/app/src/main/assets/keeper.json
+keeper/
 
 # Python
 __pycache__/

@@ -23,4 +23,9 @@
     <PackageReference Include="Microsoft.Extensions.Options" Version="8.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\..\..\..\scripts\fetch-keeper.ps1" />
+    <Content Include="..\..\..\..\..\keeper\**\*" LinkBase="keeper" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

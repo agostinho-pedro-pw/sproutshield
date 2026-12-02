@@ -55,7 +55,18 @@ public partial class App : Application
             return new SproutShieldApiClient(client, Options.Create(settings), apiLogger);
         });
 
+        services.AddSingleton<IOfflineAlertStore>(sp =>
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var dbPath = Path.Combine(localAppData, "SproutShield", "child-windows", "alerts.db");
+            return new SqliteOfflineAlertStore(dbPath);
+        });
         services.AddSingleton<IAlertReporter, AlertReporter>();
+        services.AddSingleton<TextRiskAnalyzer?>(sp =>
+        {
+            var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
+            return TextRiskAnalyzer.Create(modelPath);
+        });
         services.AddSingleton<PairingViewModel>();
         services.AddSingleton<MainWindow>();
 

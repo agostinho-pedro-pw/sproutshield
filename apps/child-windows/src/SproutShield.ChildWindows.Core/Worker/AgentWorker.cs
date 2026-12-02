@@ -24,6 +24,8 @@ public sealed class AgentWorker : BackgroundService
     private readonly ILocationProvider _locationProvider;
     private readonly IAppBlocker _appBlocker;
     private readonly IWebBlocker _webBlocker;
+    private readonly IAlertReporter _alertReporter;
+    private readonly ScreenTextAnalyzer? _screenTextAnalyzer;
     private readonly ILogger<AgentWorker> _logger;
 
     private Policy _cachedPolicy = new();
@@ -36,6 +38,8 @@ public sealed class AgentWorker : BackgroundService
         ILocationProvider locationProvider,
         IAppBlocker appBlocker,
         IWebBlocker webBlocker,
+        IAlertReporter alertReporter,
+        ScreenTextAnalyzer? screenTextAnalyzer,
         ILogger<AgentWorker> logger)
     {
         _settings = settings?.Value ?? throw new ArgumentNullException(nameof(settings));
@@ -45,6 +49,8 @@ public sealed class AgentWorker : BackgroundService
         _locationProvider = locationProvider ?? throw new ArgumentNullException(nameof(locationProvider));
         _appBlocker = appBlocker ?? throw new ArgumentNullException(nameof(appBlocker));
         _webBlocker = webBlocker ?? throw new ArgumentNullException(nameof(webBlocker));
+        _alertReporter = alertReporter ?? throw new ArgumentNullException(nameof(alertReporter));
+        _screenTextAnalyzer = screenTextAnalyzer;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -119,6 +125,8 @@ public sealed class AgentWorker : BackgroundService
 
                     if (_workerOptions.EnforcementEnabled)
                         EnforcePolicy();
+
+                    await _alertReporter.FlushAsync(stoppingToken);
                 }
                 else
                 {
@@ -140,6 +148,7 @@ public sealed class AgentWorker : BackgroundService
         {
             var policy = await _apiClient.GetPolicyAsync(deviceId, cancellationToken);
             _cachedPolicy = policy;
+            _screenTextAnalyzer?.UpdatePolicy(policy);
             _logger.LogInformation("Policy synced: version {Version}", policy.Version);
         }
         catch (SproutShieldApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)

@@ -24,6 +24,24 @@ public sealed class Policy
 
     [JsonPropertyName("location_rules")]
     public List<LocationRule> LocationRules { get; set; } = new();
+
+    [JsonPropertyName("ml_settings")]
+    public MlSettings MlSettings { get; set; } = new();
+
+    /// <summary>
+    /// True if screen-text analysis is enabled for the given process name or window class.
+    /// </summary>
+    public bool ShouldScanSource(string sourceName)
+    {
+        if (!MlSettings.ScreenTextAnalysisEnabled)
+            return false;
+
+        return MlSettings.ScanMode.ToLowerInvariant() switch
+        {
+            "selected" => MlSettings.ScanPackages.Contains(sourceName, StringComparer.OrdinalIgnoreCase),
+            _ => true
+        };
+    }
 }
 
 public sealed class AppRule

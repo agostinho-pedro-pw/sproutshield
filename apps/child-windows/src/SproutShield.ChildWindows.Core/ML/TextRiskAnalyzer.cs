@@ -1,0 +1,181 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+using SproutShield.ChildWindows.Core.Models;
+
+namespace SproutShield.ChildWindows.Core.ML;
+
+/// <summary>
+/// On-device text risk analyser powered by Lighthouse Keeper.
+///
+/// Loads keeper.onnx and keeper.spm from the application directory (downloaded by
+/// scripts/fetch-keeper.sh) and runs inference entirely on the device.
+/// </summary>
+public sealed class TextRiskAnalyzer : IDisposable
+{
+    private readonly InferenceSession _session;
+    private readonly KeeperTokenizer _tokenizer;
+    private readonly float _minRisk;
+    private readonly ILogger<TextRiskAnalyzer>? _logger;
+
+    private TextRiskAnalyzer(InferenceSession session, KeeperTokenizer tokenizer, float minRisk, ILogger<TextRiskAnalyzer>? logger)
+    {
+        _session = session;
+        _tokenizer = tokenizer;
+        _minRisk = minRisk;
+        _logger = logger;
+    }
+
+    public RiskResult? Analyze(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var probs = Run(text);
+        sw.Stop();
+
+        if (probs is null)
+            return null;
+
+        int bestCategory = -1;
+        int bestLevel = 0;
+        float bestConfidence = 0f;
+        float bestScore = 0f;
+
+        for (int c = 0; c < probs.Length; c++)
+        {
+            var p = probs[c];
+            int level = 0;
+            for (int k = 1; k <= 3; k++)
+                if (p[k] > p[level]) level = k;
+
+            if (level == 0) continue;
+            if (1f - p[0] < _minRisk) continue;
+
+            var bonus = 0.06f * (1f - LighthouseConfig.TieBreakOrder.IndexOf(LighthouseConfig.Categories[c]) / (float)LighthouseConfig.Categories.Count);
+            var score = p[level] + bonus;
+            if (level > bestLevel || (level == bestLevel && score > bestScore))
+            {
+                bestCategory = c;
+                bestLevel = level;
+                bestConfidence = p[level];
+                bestScore = score;
+            }
+        }
+
+        if (bestCategory < 0 || bestLevel == 0)
+            return null;
+
+        return new RiskResult(
+            LighthouseConfig.Categories[bestCategory],
+            LighthouseConfig.Levels[bestLevel],
+            bestConfidence,
+            1f - probs[bestCategory][0],
+            sw.ElapsedMilliseconds);
+    }
+
+    private float[][]? Run(string text)
+    {
+        var ids = _tokenizer.Encode(text);
+        if (ids.Length < 2)
+            return null;
+
+        var inputTensor = new DenseTensor<long>(new[] { 1, ids.Length });
+        for (int i = 0; i < ids.Length; i++)
+            inputTensor[0, i] = ids[i];
+
+        using var input = NamedOnnxValue.CreateFromTensor(_session.InputNames[0], inputTensor);
+        using var outputs = _session.Run(new[] { input });
+        var output = outputs[0].AsTensor<float>();
+        if (output is null)
+            return null;
+
+        // Output shape: [1, categories, levels]
+        var dims = output.Dimensions.ToArray();
+        int categories = dims[1];
+        int levels = dims[2];
+        var probs = new float[categories][];
+        for (int c = 0; c < categories; c++)
+        {
+            probs[c] = new float[levels];
+            for (int l = 0; l < levels; l++)
+                probs[c][l] = output[0, c, l];
+        }
+        return probs;
+    }
+
+    public static TextRiskAnalyzer? Create(string modelDirectory, ILogger<TextRiskAnalyzer>? logger = null)
+    {
+        try
+        {
+            var onnxPath = Path.Combine(modelDirectory, "keeper.onnx");
+            var spmPath = Path.Combine(modelDirectory, "keeper.spm");
+            var metaPath = Path.Combine(modelDirectory, "keeper.json");
+
+            if (!File.Exists(onnxPath) || !File.Exists(spmPath))
+            {
+                logger?.LogWarning("Lighthouse Keeper model files not found in {ModelDirectory}", modelDirectory);
+                return null;
+            }
+
+            var onnx = File.ReadAllBytes(onnxPath);
+            var spm = File.ReadAllBytes(spmPath);
+            var minRisk = ReadMinRisk(metaPath);
+
+            var options = new SessionOptions
+            {
+                InterOpNumThreads = 1,
+                IntraOpNumThreads = 1,
+                GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL
+            };
+            var session = new InferenceSession(onnx, options);
+            var tokenizer = new KeeperTokenizer(spm);
+
+            // Smoke test.
+            if (tokenizer.Encode("hello").Length == 0)
+                return null;
+
+            return new TextRiskAnalyzer(session, tokenizer, minRisk, logger);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Failed to load Lighthouse Keeper");
+            return null;
+        }
+    }
+
+    private static float ReadMinRisk(string metaPath)
+    {
+        try
+        {
+            if (!File.Exists(metaPath))
+                return LighthouseConfig.DefaultMinRisk;
+
+            var json = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(metaPath));
+            if (json?.TryGetValue("minRisk", out var value) == true)
+            {
+                if (value is JsonElement element)
+                {
+                    if (element.ValueKind == System.Text.Json.JsonValueKind.Number)
+                        return element.GetSingle();
+                    if (float.TryParse(element.GetString(), out var parsed))
+                        return parsed;
+                }
+            }
+        }
+        catch
+        {
+            // Ignore malformed metadata.
+        }
+        return LighthouseConfig.DefaultMinRisk;
+    }
+
+    public void Dispose()
+    {
+        _session.Dispose();
+    }
+}

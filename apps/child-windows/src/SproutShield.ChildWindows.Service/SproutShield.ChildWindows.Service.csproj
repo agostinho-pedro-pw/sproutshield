@@ -18,6 +18,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\..\..\scripts\fetch-keeper.sh" />
+    <Content Include="..\..\..\..\..\keeper\**\*" LinkBase="keeper" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SproutShield.ChildWindows.Core\SproutShield.ChildWindows.Core.csproj" />
   </ItemGroup>
 

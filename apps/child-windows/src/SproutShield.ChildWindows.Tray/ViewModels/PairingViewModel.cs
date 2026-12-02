@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using SproutShield.ChildWindows.Core.Api;
+using SproutShield.ChildWindows.Core.ML;
 using SproutShield.ChildWindows.Core.Reporting;
 using SproutShield.ChildWindows.Core.Security;
 
@@ -15,24 +16,30 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private readonly ISproutShieldApiClient _apiClient;
     private readonly ICredentialStore _credentialStore;
     private readonly IAlertReporter _alertReporter;
+    private readonly TextRiskAnalyzer? _textRiskAnalyzer;
 
     private string _pairingCode = string.Empty;
     private string _deviceName = Environment.MachineName;
     private string _statusMessage = string.Empty;
+    private string _testText = string.Empty;
+    private string _analysisResult = string.Empty;
     private bool _isBusy;
 
     public PairingViewModel(
         ISproutShieldApiClient apiClient,
         ICredentialStore credentialStore,
-        IAlertReporter alertReporter)
+        IAlertReporter alertReporter,
+        TextRiskAnalyzer? textRiskAnalyzer = null)
     {
         _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         _credentialStore = credentialStore ?? throw new ArgumentNullException(nameof(credentialStore));
         _alertReporter = alertReporter ?? throw new ArgumentNullException(nameof(alertReporter));
+        _textRiskAnalyzer = textRiskAnalyzer;
 
         PairCommand = new RelayCommand(async _ => await PairAsync(), _ => !IsBusy);
         UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy);
         TestAlertCommand = new RelayCommand(async _ => await SendTestAlertAsync(), _ => !IsBusy);
+        AnalyseCommand = new RelayCommand(async _ => await AnalyseAsync(), _ => !IsBusy);
         LoadCredentialsAsync().ConfigureAwait(false);
     }
 
@@ -54,6 +61,18 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         set => SetProperty(ref _statusMessage, value);
     }
 
+    public string TestText
+    {
+        get => _testText;
+        set => SetProperty(ref _testText, value);
+    }
+
+    public string AnalysisResult
+    {
+        get => _analysisResult;
+        set => SetProperty(ref _analysisResult, value);
+    }
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -64,6 +83,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
                 ((RelayCommand)PairCommand).RaiseCanExecuteChanged();
                 ((RelayCommand)UnpairCommand).RaiseCanExecuteChanged();
                 ((RelayCommand)TestAlertCommand).RaiseCanExecuteChanged();
+                ((RelayCommand)AnalyseCommand).RaiseCanExecuteChanged();
             }
         }
     }
@@ -71,6 +91,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     public ICommand PairCommand { get; }
     public ICommand UnpairCommand { get; }
     public ICommand TestAlertCommand { get; }
+    public ICommand AnalyseCommand { get; }
 
     public async Task LoadCredentialsAsync()
     {
@@ -148,6 +169,36 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         StatusMessage = response is { Received: true }
             ? "Test alert sent successfully."
             : "Failed to send test alert.";
+    }
+
+    private Task AnalyseAsync()
+    {
+        if (_textRiskAnalyzer is null)
+        {
+            AnalysisResult = "Model not loaded. Run fetch-keeper.ps1.";
+            return Task.CompletedTask;
+        }
+
+        var result = _textRiskAnalyzer.Analyze(TestText);
+        if (result is null)
+        {
+            AnalysisResult = "No risk detected.";
+            return Task.CompletedTask;
+        }
+
+        AnalysisResult = $"{result.Severity.ToUpperInvariant()} {result.Category} ({result.Confidence * 100:F1}% confidence, {result.Ms}ms)";
+        if (result.Severity is "high" or "review")
+        {
+            _ = _alertReporter.ReportAsync(new()
+            {
+                Category = "risk_detected",
+                Severity = result.Severity,
+                Summary = $"{result.Category} detected via manual analysis",
+                Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms"
+            });
+        }
+
+        return Task.CompletedTask;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

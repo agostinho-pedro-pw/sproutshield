@@ -1,26 +1,41 @@
 #!/usr/bin/env bash
-# Download Lighthouse Keeper model files into the Android app assets.
+# Download Lighthouse Keeper model files.
 # The model is Apache 2.0: https://huggingface.co/Prosperitytech/lighthouse-keeper
 set -euo pipefail
 
 REPO="Prosperitytech/lighthouse-keeper"
-ASSETS_DIR="$(cd "$(dirname "$0")/.." && pwd)/apps/child-android/app/src/main/assets"
-mkdir -p "$ASSETS_DIR"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-echo "Downloading Lighthouse Keeper into $ASSETS_DIR..."
+# Default destinations.
+ANDROID_ASSETS_DIR="$REPO_ROOT/apps/child-android/app/src/main/assets"
+WINDOWS_MODELS_DIR="$REPO_ROOT/keeper"
 
-# Use curl with -L to follow redirects and -f to fail on HTTP errors.
-curl -fL "https://huggingface.co/$REPO/resolve/main/keeper.onnx" -o "$ASSETS_DIR/keeper.onnx"
-curl -fL "https://huggingface.co/$REPO/resolve/main/keeper.spm" -o "$ASSETS_DIR/keeper.spm"
+# Allow user to override the output directory.
+OUTPUT_DIR="${1:-}"
 
-# Write a small metadata file matching what the Android loader expects.
-cat > "$ASSETS_DIR/keeper.json" <<'JSON'
+if [[ -n "$OUTPUT_DIR" ]]; then
+    DESTS=("$OUTPUT_DIR")
+else
+    DESTS=("$ANDROID_ASSETS_DIR" "$WINDOWS_MODELS_DIR")
+fi
+
+mkdir -p "${DESTS[@]}"
+
+echo "Downloading Lighthouse Keeper into ${DESTS[*]}..."
+
+for DEST in "${DESTS[@]}"; do
+    curl -fL "https://huggingface.co/$REPO/resolve/main/keeper.onnx" -o "$DEST/keeper.onnx"
+    curl -fL "https://huggingface.co/$REPO/resolve/main/keeper.spm" -o "$DEST/keeper.spm"
+    cat > "$DEST/keeper.json" <<'JSON'
 {
   "name": "lighthouse-keeper",
   "version": "0.3",
   "minRisk": 0.8
 }
 JSON
+done
 
 echo "Done. Files:"
-ls -lh "$ASSETS_DIR"/keeper.*
+for DEST in "${DESTS[@]}"; do
+    ls -lh "$DEST"/keeper.* 2>/dev/null || true
+done

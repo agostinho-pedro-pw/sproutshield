@@ -5,11 +5,15 @@ on:
     branches: [main]
     paths:
       - 'apps/child-windows/**'
+      - 'scripts/fetch-keeper.sh'
+      - 'scripts/fetch-keeper.ps1'
       - '.github/workflows/windows.yml'
   pull_request:
     branches: [main]
     paths:
       - 'apps/child-windows/**'
+      - 'scripts/fetch-keeper.sh'
+      - 'scripts/fetch-keeper.ps1'
       - '.github/workflows/windows.yml'
 
 jobs:
@@ -28,6 +32,9 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore SproutShield.ChildWindows.sln -r win-x64
+
+      - name: Fetch Lighthouse Keeper model
+        run: bash ../../scripts/fetch-keeper.sh
 
       - name: Build solution
         run: dotnet build SproutShield.ChildWindows.sln --configuration Release --no-restore

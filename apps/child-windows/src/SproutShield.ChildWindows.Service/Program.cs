@@ -3,6 +3,8 @@ using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.Configuration;
 using SproutShield.ChildWindows.Core.Enforcement;
 using SproutShield.ChildWindows.Core.Location;
+using SproutShield.ChildWindows.Core.ML;
+using SproutShield.ChildWindows.Core.Reporting;
 using SproutShield.ChildWindows.Core.Security;
 using SproutShield.ChildWindows.Core.Worker;
 
@@ -45,6 +47,29 @@ public static class Program
 
         builder.Services.AddSingleton<IAppBlocker, ProcessAppBlocker>();
         builder.Services.AddSingleton<IWebBlocker, HostsFileWebBlocker>();
+        builder.Services.AddSingleton<IOfflineAlertStore>(sp =>
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var dbPath = Path.Combine(localAppData, "SproutShield", "child-windows", "alerts.db");
+            var logger = sp.GetService<ILogger<SqliteOfflineAlertStore>>();
+            return new SqliteOfflineAlertStore(dbPath, logger);
+        });
+        builder.Services.AddSingleton<IAlertReporter, AlertReporter>();
+        builder.Services.AddSingleton<TextRiskAnalyzer?>(sp =>
+        {
+            var logger = sp.GetService<ILogger<TextRiskAnalyzer>>();
+            var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
+            return TextRiskAnalyzer.Create(modelPath, logger);
+        });
+        builder.Services.AddSingleton<IScreenTextSource, UiAutomationTextSource>();
+        builder.Services.AddSingleton<ScreenTextAnalyzer>(sp =>
+        {
+            var analyzer = sp.GetService<TextRiskAnalyzer?>();
+            var textSource = sp.GetRequiredService<IScreenTextSource>();
+            var reporter = sp.GetRequiredService<IAlertReporter>();
+            var logger = sp.GetService<ILogger<ScreenTextAnalyzer>>();
+            return new ScreenTextAnalyzer(analyzer, textSource, reporter, logger);
+        });
         builder.Services.AddSingleton<ILocationProvider>(sp =>
         {
             var windowsLogger = sp.GetRequiredService<ILogger<WindowsLocationProvider>>();

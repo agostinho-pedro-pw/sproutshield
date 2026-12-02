@@ -29,11 +29,13 @@ The base URL is configurable in `appsettings.json`.
 
 - **Pairing**: WPF UI accepts the 6-character parent-generated pairing code, calls `/devices/pair`, and persists `device_id`, `access_token`, and `family_id` using DPAPI-encrypted local storage.
 - **Policy sync**: Downloads policy on a configurable interval.
+- **On-device ML**: Loads Lighthouse Keeper (`keeper.onnx`) and analyses on-screen text via UI Automation. Raw text stays on the device; alerts include only category, severity, confidence, and a fingerprint.
 - **App blocking**: Terminates processes whose executable name matches a blocked `app_rule` (MVP, Windows only).
 - **Web blocking**: Redirects blocked `web_rule` hosts to `127.0.0.1` via the system `hosts` file (MVP, requires Administrator rights).
 - **Location**: Uses the Windows Geolocation API when available; falls back to IP-based geolocation.
 - **Check-in**: Heartbeat to the backend.
-- **Alerts**: `AlertReporter` helper posts alerts to `/devices/{device_id}/alerts`.
+- **Alerts**: `AlertReporter` posts alerts to `/devices/{device_id}/alerts` and queues them locally when offline.
+- **Offline queue**: Failed alerts are stored in SQLite and retried when the network returns.
 - **Mock backend**: Set `UseMockBackend: true` to run without a real server.
 
 ## Prerequisites
@@ -55,6 +57,12 @@ dotnet build src/SproutShield.ChildWindows.Core/SproutShield.ChildWindows.Core.c
 
 # Tests
 dotnet test tests/SproutShield.ChildWindows.Core.Tests/SproutShield.ChildWindows.Core.Tests.csproj
+```
+
+Before running the agent, download the Lighthouse Keeper model:
+
+```powershell
+.\scripts\fetch-keeper.ps1
 ```
 
 ## Run

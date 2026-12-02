@@ -9,4 +9,5 @@ namespace SproutShield.ChildWindows.Core.Reporting;
 public interface IAlertReporter
 {
     Task<AlertResponse?> ReportAsync(AlertPayload alert, CancellationToken cancellationToken = default);
+    Task FlushAsync(CancellationToken cancellationToken = default);
 }

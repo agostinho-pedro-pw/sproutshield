@@ -13,6 +13,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -34,7 +35,16 @@
             <Button Content="Send test alert" Command="{Binding TestAlertCommand}" Width="120" />
         </StackPanel>
 
-        <Border Grid.Row="4" Background="GhostWhite" BorderBrush="LightGray" BorderThickness="1" Padding="12" Margin="0,16,0,0">
+        <StackPanel Grid.Row="4" Margin="0,16,0,0">
+            <TextBlock Text="Manual text analysis (for testing):" FontWeight="Bold" Margin="0,0,0,4" />
+            <TextBox Text="{Binding TestText, UpdateSourceTrigger=PropertyChanged}" Height="60" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+            <StackPanel Orientation="Horizontal" Margin="0,4">
+                <Button Content="Analyse" Command="{Binding AnalyseCommand}" Width="100" />
+                <TextBlock Text="{Binding AnalysisResult}" TextWrapping="Wrap" Margin="12,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+
+        <Border Grid.Row="5" Background="GhostWhite" BorderBrush="LightGray" BorderThickness="1" Padding="12" Margin="0,16,0,0">
             <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </Border>
     </Grid>
