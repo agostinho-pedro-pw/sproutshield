@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_device, get_current_user, get_db
-from app.core.security import create_access_token
+from app.core.security import create_access_token, get_password_hash
 from app.crud import get_family
 from app.db.models import Device, User, utc_now
 from app.schemas import AlertPayload, Policy
@@ -91,14 +91,15 @@ def pair_device(payload: PairDeviceRequest, db: Session = Depends(get_db)):
     device.name = payload.device_name
     device.pairing_code = None
     device.pairing_code_expires_at = None
-    device.access_token_hash = "paired"
-    db.commit()
-    db.refresh(device)
 
     access_token = create_access_token(
         subject=device.id,
         extra_claims={"family_id": device.family_id, "device": True},
     )
+    device.access_token_hash = get_password_hash(access_token)
+
+    db.commit()
+    db.refresh(device)
 
     return {"device_id": device.id, "access_token": access_token, "family_id": device.family_id}
 

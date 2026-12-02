@@ -19,6 +19,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private readonly TextRiskAnalyzer? _textRiskAnalyzer;
     private readonly TraySettingsStore _settingsStore;
     private readonly ServiceSettingsWriter _serviceSettingsWriter;
+    private readonly ModelLoadInfo _modelLoadInfo;
 
     private string _pairingCode = string.Empty;
     private string _deviceName = Environment.MachineName;
@@ -33,7 +34,8 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         ICredentialStore credentialStore,
         IAlertReporter alertReporter,
         TextRiskAnalyzer? textRiskAnalyzer = null,
-        TraySettingsStore? settingsStore = null)
+        TraySettingsStore? settingsStore = null,
+        ModelLoadInfo? modelLoadInfo = null)
     {
         _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         _credentialStore = credentialStore ?? throw new ArgumentNullException(nameof(credentialStore));
@@ -41,6 +43,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         _textRiskAnalyzer = textRiskAnalyzer;
         _settingsStore = settingsStore ?? TraySettingsStore.Default();
         _serviceSettingsWriter = new ServiceSettingsWriter();
+        _modelLoadInfo = modelLoadInfo ?? new ModelLoadInfo();
 
         PairCommand = new RelayCommand(async _ => await PairAsync(), _ => !IsBusy);
         UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy);
@@ -209,23 +212,31 @@ public sealed class PairingViewModel : INotifyPropertyChanged
 
     private async Task SendTestAlertAsync()
     {
-        var response = await _alertReporter.ReportAsync(new()
+        try
         {
-            Category = "test",
-            Severity = "low",
-            Summary = "Test alert from SproutShield child agent.",
-        });
+            var response = await _alertReporter.ReportAsync(new()
+            {
+                Category = "test",
+                Severity = "low",
+                Summary = "Test alert from SproutShield child agent.",
+            });
 
-        StatusMessage = response is { Received: true }
-            ? "Test alert sent successfully."
-            : "Failed to send test alert.";
+            StatusMessage = response is { Received: true }
+                ? "Test alert sent successfully."
+                : "Failed to send test alert (server rejected or offline).";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to send test alert: {ex.Message}";
+        }
     }
 
     private Task AnalyseAsync()
     {
         if (_textRiskAnalyzer is null)
         {
-            AnalysisResult = "Model not loaded. Run fetch-keeper.ps1.";
+            var diag = $"Model not loaded. Path: {_modelLoadInfo.ModelPath}, files exist: {_modelLoadInfo.FilesExist}, error: {_modelLoadInfo.ErrorMessage ?? "none"}";
+            AnalysisResult = diag;
             return Task.CompletedTask;
         }
 

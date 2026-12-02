@@ -67,11 +67,30 @@ public partial class App : Application
             return new SqliteOfflineAlertStore(dbPath);
         });
         services.AddSingleton<IAlertReporter, AlertReporter>();
-        services.AddSingleton<TextRiskAnalyzer?>(sp =>
+        services.AddSingleton(sp =>
         {
             var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
-            return TextRiskAnalyzer.Create(modelPath);
+            var info = new ModelLoadInfo
+            {
+                ModelPath = modelPath,
+                FilesExist = File.Exists(Path.Combine(modelPath, "keeper.onnx")) && File.Exists(Path.Combine(modelPath, "keeper.spm")),
+            };
+
+            try
+            {
+                info.Analyzer = TextRiskAnalyzer.Create(modelPath);
+                info.Loaded = info.Analyzer is not null;
+                if (info.Analyzer is null)
+                    info.ErrorMessage = "Model files were found but could not be initialized.";
+            }
+            catch (Exception ex)
+            {
+                info.ErrorMessage = ex.Message;
+            }
+
+            return info;
         });
+        services.AddSingleton<TextRiskAnalyzer?>(sp => sp.GetRequiredService<ModelLoadInfo>().Analyzer);
         services.AddSingleton<PairingViewModel>();
         services.AddSingleton<MainWindow>();
 
