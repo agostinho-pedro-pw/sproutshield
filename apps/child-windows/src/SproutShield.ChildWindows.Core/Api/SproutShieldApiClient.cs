@@ -60,7 +60,6 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         var response = await SendAuthorizedAsync(
             HttpMethod.Get,
             $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/policy",
-            null,
             cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -95,7 +94,6 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         var response = await SendAuthorizedAsync(
             HttpMethod.Post,
             $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/check-in",
-            null,
             cancellationToken);
 
         if (!response.IsSuccessStatusCode)
