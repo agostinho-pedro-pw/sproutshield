@@ -1,0 +1,23 @@
+# Reverse-proxy deployment profile
+# Serves the Next.js dashboard and the FastAPI backend from the same origin.
+# Use this when deploying behind Nginx, a Cloudflare Tunnel, or any reverse proxy.
+#
+# Quick start:
+#   docker compose -f docker-compose.yml -f docker-compose.proxy.yml up --build -d
+#
+# Then open http://<host>/ and the dashboard will call /api/v1/... on the same origin.
+
+services:
+  server:
+    network_mode: host
+    environment:
+      - CORS_ORIGINS=http://localhost,http://localhost:3000
+
+  web:
+    network_mode: host
+    build:
+      args:
+        - NEXT_PUBLIC_API_URL=/api
+    environment:
+      - NEXT_PUBLIC_API_URL=/api
+      - API_URL=http://localhost:8000
