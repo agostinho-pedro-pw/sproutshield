@@ -70,6 +70,7 @@ See [docs/HOSTING_OPTIONS.md](./docs/HOSTING_OPTIONS.md) for a full comparison a
 - [LLM integration](./docs/LLM_INTEGRATION.md)
 - [On-device ML](./docs/ON_DEVICE_ML.md)
 - [Hosting options](./docs/HOSTING_OPTIONS.md)
+- [Oracle Cloud deployment](./docs/SETUP_ORACLE_CLOUD.md)
 - [Cloudflare Tunnel setup](./docs/SETUP_CLOUDFLARE_TUNNEL.md)
 
 ## 🛠️ Tech stack

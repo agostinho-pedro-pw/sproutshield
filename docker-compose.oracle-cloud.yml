@@ -1,0 +1,45 @@
+version: "3.8"
+
+# Production-ish deployment on Oracle Cloud Always Free + Cloudflare Tunnel.
+#
+# This compose file exposes the API and dashboard only through Cloudflare Tunnel.
+# No ports are opened on the Oracle VM firewall except SSH.
+#
+# Before using this file:
+# 1. Create a Cloudflare Tunnel (see docs/SETUP_ORACLE_CLOUD.md).
+# 2. Place the tunnel credentials JSON at /home/ubuntu/.cloudflared/<uuid>.json.
+# 3. Place the tunnel config at /home/ubuntu/.cloudflared/config.yml.
+# 4. Copy .env.oracle-cloud.example to .env and fill in JWT_SECRET and any LLM keys.
+
+services:
+  server:
+    extends:
+      file: docker-compose.yml
+      service: server
+    environment:
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://app.${DOMAIN}}
+      - PUBLIC_API_URL=${PUBLIC_API_URL:-https://api.${DOMAIN}}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - LLM_ENABLED=${LLM_ENABLED:-false}
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://localhost:4000}
+      - LLM_MODEL=${LLM_MODEL:-ollama/llama3.2}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+
+  web:
+    extends:
+      file: docker-compose.yml
+      service: web
+    environment:
+      - NEXT_PUBLIC_API_URL=${PUBLIC_API_URL:-https://api.${DOMAIN}}
+      - API_URL=http://server:8000
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: sproutshield-cloudflared
+    restart: unless-stopped
+    command: tunnel --config /etc/cloudflared/config.yml run
+    volumes:
+      - ${CLOUDFLARED_CONFIG_DIR:-/home/ubuntu/.cloudflared}:/etc/cloudflared:ro
+    depends_on:
+      - server
+      - web

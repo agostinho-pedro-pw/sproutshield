@@ -97,6 +97,8 @@ Spin up an Ubuntu VM, install Docker, clone SproutShield, and run `docker compos
 
 Best if you want a **free, always-on server** and do not mind a one-time setup tutorial.
 
+See [`docs/SETUP_ORACLE_CLOUD.md`](SETUP_ORACLE_CLOUD.md) for a complete copy-paste guide and [`scripts/setup-oracle-cloud.sh`](../scripts/setup-oracle-cloud.sh) for automated server setup.
+
 ---
 
 ## 3. Simple container PaaS: Fly.io, Railway, Render
@@ -231,9 +233,9 @@ A non-profit or community-funded managed service where a parent can:
 
 To make these options real, the following concrete items are recommended:
 
-1. **Cloudflare Tunnel setup script** — `scripts/setup-cloudflare-tunnel.sh` (see [`SETUP_CLOUDFLARE_TUNNEL.md`](SETUP_CLOUDFLARE_TUNNEL.md)).
+1. **Cloudflare Tunnel setup script** — `scripts/setup-cloudflare-tunnel.sh` (see [`SETUP_CLOUDFLARE_TUNNEL.md`](SETUP_CLOUDFLARE_TUNNEL.md)). ✅
 2. **One-click deploy buttons** for Fly.io and Railway in the README.
-3. **An `oracle-cloud` install guide** for the Always Free ARM VM.
+3. **An `oracle-cloud` install guide** for the Always Free ARM VM. ✅
 4. **A managed-service design doc** once the core apps reach beta, outlining multi-tenant provisioning and cost estimates.
 5. **Evaluate a Cloudflare Workers backend** as a future v2/v3 milestone after the FastAPI MVP is stable.
 
