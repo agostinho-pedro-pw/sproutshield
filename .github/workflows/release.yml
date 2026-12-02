@@ -64,6 +64,9 @@ jobs:
                 echo "Windows CI failed: $conclusion"
                 exit 1
               fi
+            else
+              echo "No Windows CI run for this commit; will download the latest main artifact."
+              exit 0
             fi
             echo "Waiting for Windows CI... attempt $i"
             sleep 30
@@ -87,6 +90,9 @@ jobs:
                 echo "Android CI failed: $conclusion"
                 exit 1
               fi
+            else
+              echo "No Android CI run for this commit; will download the latest main artifact."
+              exit 0
             fi
             echo "Waiting for Android CI... attempt $i"
             sleep 30
