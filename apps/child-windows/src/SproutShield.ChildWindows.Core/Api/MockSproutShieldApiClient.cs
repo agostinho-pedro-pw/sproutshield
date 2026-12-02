@@ -24,6 +24,11 @@ public sealed class MockSproutShieldApiClient : ISproutShieldApiClient
         _accessToken = accessToken;
     }
 
+    public void SetBaseUrl(string baseUrl)
+    {
+        _logger.LogInformation("Mock base URL set to {BaseUrl}", baseUrl);
+    }
+
     public Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Mock pair: code={PairingCode}, name={DeviceName}", pairingCode, deviceName);

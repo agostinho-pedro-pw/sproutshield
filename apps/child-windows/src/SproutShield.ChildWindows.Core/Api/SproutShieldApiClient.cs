@@ -33,6 +33,11 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         _accessToken = accessToken;
     }
 
+    public void SetBaseUrl(string baseUrl)
+    {
+        _httpClient.BaseAddress = BuildBaseUri(baseUrl);
+    }
+
     public async Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default)
     {
         var request = new PairDeviceRequest

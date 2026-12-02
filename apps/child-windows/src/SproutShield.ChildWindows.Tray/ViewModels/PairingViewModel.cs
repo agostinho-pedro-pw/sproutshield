@@ -17,9 +17,11 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private readonly ICredentialStore _credentialStore;
     private readonly IAlertReporter _alertReporter;
     private readonly TextRiskAnalyzer? _textRiskAnalyzer;
+    private readonly TraySettingsStore _settingsStore;
 
     private string _pairingCode = string.Empty;
     private string _deviceName = Environment.MachineName;
+    private string _serverUrl = "http://localhost:8000";
     private string _statusMessage = string.Empty;
     private string _testText = string.Empty;
     private string _analysisResult = string.Empty;
@@ -29,17 +31,20 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         ISproutShieldApiClient apiClient,
         ICredentialStore credentialStore,
         IAlertReporter alertReporter,
-        TextRiskAnalyzer? textRiskAnalyzer = null)
+        TextRiskAnalyzer? textRiskAnalyzer = null,
+        TraySettingsStore? settingsStore = null)
     {
         _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         _credentialStore = credentialStore ?? throw new ArgumentNullException(nameof(credentialStore));
         _alertReporter = alertReporter ?? throw new ArgumentNullException(nameof(alertReporter));
         _textRiskAnalyzer = textRiskAnalyzer;
+        _settingsStore = settingsStore ?? TraySettingsStore.Default();
 
         PairCommand = new RelayCommand(async _ => await PairAsync(), _ => !IsBusy);
         UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy);
         TestAlertCommand = new RelayCommand(async _ => await SendTestAlertAsync(), _ => !IsBusy);
         AnalyseCommand = new RelayCommand(async _ => await AnalyseAsync(), _ => !IsBusy);
+        LoadSettings();
         LoadCredentialsAsync().ConfigureAwait(false);
     }
 
@@ -53,6 +58,19 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     {
         get => _deviceName;
         set => SetProperty(ref _deviceName, value);
+    }
+
+    public string ServerUrl
+    {
+        get => _serverUrl;
+        set
+        {
+            if (SetProperty(ref _serverUrl, value))
+            {
+                _apiClient.SetBaseUrl(value);
+                SaveSettings();
+            }
+        }
     }
 
     public string StatusMessage
@@ -105,6 +123,19 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         {
             StatusMessage = "Not paired. Enter a pairing code from the parent app.";
         }
+    }
+
+    private void LoadSettings()
+    {
+        var settings = _settingsStore.Load();
+        _serverUrl = settings.ServerUrl;
+        _apiClient.SetBaseUrl(_serverUrl);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ServerUrl)));
+    }
+
+    private void SaveSettings()
+    {
+        _settingsStore.Save(new TraySettings { ServerUrl = _serverUrl });
     }
 
     private async Task PairAsync()

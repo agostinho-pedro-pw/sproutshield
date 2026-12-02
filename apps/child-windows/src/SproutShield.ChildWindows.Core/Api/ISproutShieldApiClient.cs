@@ -8,6 +8,7 @@ namespace SproutShield.ChildWindows.Core.Api;
 public interface ISproutShieldApiClient
 {
     void SetAccessToken(string accessToken);
+    void SetBaseUrl(string baseUrl);
     Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default);
     Task<Policy> GetPolicyAsync(string deviceId, CancellationToken cancellationToken = default);
     Task<bool> PostLocationAsync(string deviceId, LocationUpdate location, CancellationToken cancellationToken = default);

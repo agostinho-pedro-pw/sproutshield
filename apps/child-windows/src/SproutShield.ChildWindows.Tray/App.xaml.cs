@@ -27,13 +27,17 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
+        var settingsStore = TraySettingsStore.Default();
+        var traySettings = settingsStore.Load();
+
         var settings = new AgentSettings
         {
-            BaseUrl = "http://localhost:8000",
+            BaseUrl = traySettings.ServerUrl,
             UseMockBackend = false,
         };
 
         services.AddSingleton(Options.Create(settings));
+        services.AddSingleton(settingsStore);
         services.AddSingleton<ICredentialStore>(sp =>
         {
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

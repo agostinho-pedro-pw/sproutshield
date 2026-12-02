@@ -4,48 +4,58 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="SproutShield Child Agent" Height="320" Width="520"
-        ResizeMode="CanMinimize"
+        Title="SproutShield Child Agent" Height="520" Width="560"
+        MinHeight="420" MinWidth="480"
+        ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen">
-    <Grid Margin="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="SproutShield Child Agent" FontSize="20" FontWeight="Bold" Margin="0,0,0,16" />
+            <TextBlock Grid.Row="0" Text="SproutShield Child Agent" FontSize="20" FontWeight="Bold" Margin="0,0,0,16" />
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4">
-            <TextBlock Text="Device name:" Width="100" VerticalAlignment="Center" />
-            <TextBox Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" Width="340" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4">
-            <TextBlock Text="Pairing code:" Width="100" VerticalAlignment="Center" />
-            <TextBox Text="{Binding PairingCode, UpdateSourceTrigger=PropertyChanged}" Width="340" MaxLength="16" CharacterCasing="Upper" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left" Margin="100,4,0,0">
-            <Button Content="Pair" Command="{Binding PairCommand}" Width="100" />
-            <Button Content="Unpair" Command="{Binding UnpairCommand}" Width="100" />
-            <Button Content="Send test alert" Command="{Binding TestAlertCommand}" Width="120" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="4" Margin="0,16,0,0">
-            <TextBlock Text="Manual text analysis (for testing):" FontWeight="Bold" Margin="0,0,0,4" />
-            <TextBox Text="{Binding TestText, UpdateSourceTrigger=PropertyChanged}" Height="60" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
-            <StackPanel Orientation="Horizontal" Margin="0,4">
-                <Button Content="Analyse" Command="{Binding AnalyseCommand}" Width="100" />
-                <TextBlock Text="{Binding AnalysisResult}" TextWrapping="Wrap" Margin="12,0,0,0" VerticalAlignment="Center" />
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4">
+                <TextBlock Text="Server URL:" Width="100" VerticalAlignment="Center" />
+                <TextBox Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" Width="380" />
             </StackPanel>
-        </StackPanel>
 
-        <Border Grid.Row="5" Background="GhostWhite" BorderBrush="LightGray" BorderThickness="1" Padding="12" Margin="0,16,0,0">
-            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        </Border>
-    </Grid>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4">
+                <TextBlock Text="Device name:" Width="100" VerticalAlignment="Center" />
+                <TextBox Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" Width="380" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,4">
+                <TextBlock Text="Pairing code:" Width="100" VerticalAlignment="Center" />
+                <TextBox Text="{Binding PairingCode, UpdateSourceTrigger=PropertyChanged}" Width="380" MaxLength="16" CharacterCasing="Upper" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Left" Margin="100,4,0,0">
+                <Button Content="Pair" Command="{Binding PairCommand}" Width="100" />
+                <Button Content="Unpair" Command="{Binding UnpairCommand}" Width="100" Margin="8,0,0,0" />
+                <Button Content="Send test alert" Command="{Binding TestAlertCommand}" Width="120" Margin="8,0,0,0" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="5" Margin="0,16,0,0">
+                <TextBlock Text="Manual text analysis (for testing):" FontWeight="Bold" Margin="0,0,0,4" />
+                <TextBox Text="{Binding TestText, UpdateSourceTrigger=PropertyChanged}" Height="80" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                <StackPanel Orientation="Horizontal" Margin="0,4">
+                    <Button Content="Analyse" Command="{Binding AnalyseCommand}" Width="100" />
+                    <TextBlock Text="{Binding AnalysisResult}" TextWrapping="Wrap" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Grid.Row="6" Background="GhostWhite" BorderBrush="LightGray" BorderThickness="1" Padding="12" Margin="0,16,0,0">
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Border>
+        </Grid>
+    </ScrollViewer>
 </Window>
