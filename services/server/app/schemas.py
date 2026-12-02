@@ -43,6 +43,7 @@ class DeviceOut(BaseModel):
     name: str
     platform: str
     created_at: datetime
+    is_paired: bool = False
 
     class Config:
         from_attributes = True

@@ -59,6 +59,19 @@ export default function DevicesPage() {
     }
   }
 
+  async function removeDevice(deviceId: string) {
+    if (!family) return;
+    if (!confirm("Are you sure you want to remove this device?")) return;
+    setError("");
+    try {
+      await api.deleteDevice(deviceId);
+      const refreshed = await api.getFamily(family.id);
+      setFamily(refreshed);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  }
+
   if (loading) {
     return <div className="container">Loading…</div>;
   }
@@ -130,9 +143,21 @@ export default function DevicesPage() {
                 <li key={device.id}>
                   <span>
                     {device.name}{" "}
-                    <span className="badge badge-green">{device.platform}</span>
+                    <span className="badge badge-green">{device.platform}</span>{" "}
+                    <span className={`badge ${device.is_paired ? "badge-green" : "badge-amber"}`}>
+                      {device.is_paired ? "paired" : "pending"}
+                    </span>
                   </span>
-                  <Link href={`/dashboard/devices/${device.id}/policy`}>Policy</Link>
+                  <span>
+                    <Link href={`/dashboard/devices/${device.id}/policy`}>Policy</Link>
+                    <button
+                      className="button secondary"
+                      style={{ marginLeft: "0.5rem" }}
+                      onClick={() => removeDevice(device.id)}
+                    >
+                      Remove
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>

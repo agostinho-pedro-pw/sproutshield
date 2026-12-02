@@ -65,6 +65,7 @@ export const api = {
   updateDevicePolicy: (id: string, policy: { version: number; rules: PolicyRule[] }) =>
     fetchJson(`/api/v1/devices/${id}/policy`, { method: "PUT", body: JSON.stringify(policy) }),
   getDeviceLocation: (id: string) => fetchJson(`/api/v1/devices/${id}/location`),
+  deleteDevice: (id: string) => fetchJson(`/api/v1/devices/${id}`, { method: "DELETE" }),
 
   // Alerts
   listAlerts: (familyId: string) => fetchJson(`/api/v1/families/${familyId}/alerts`),
@@ -81,7 +82,7 @@ export interface Family {
   id: string;
   name: string;
   members: { id: string; user_id: string; role: string; name: string; email: string }[];
-  devices: { id: string; name: string; platform: string; child_user_id?: string }[];
+  devices: { id: string; name: string; platform: string; child_user_id?: string; is_paired?: boolean }[];
 }
 
 export interface Alert {

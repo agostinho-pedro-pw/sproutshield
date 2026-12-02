@@ -50,7 +50,7 @@ def get_family_details(
             for m in family.members
         ],
         "devices": [
-            {"id": d.id, "name": d.name, "platform": d.platform, "child_user_id": d.child_user_id}
+            {"id": d.id, "name": d.name, "platform": d.platform, "child_user_id": d.child_user_id, "is_paired": bool(d.access_token_hash)}
             for d in family.devices
         ],
     }
