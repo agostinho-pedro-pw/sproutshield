@@ -8,6 +8,7 @@ namespace SproutShield.ChildWindows.Tray;
 /// </summary>
 public sealed class TraySettingsStore
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string _path;
 
     public TraySettingsStore(string path)
@@ -31,7 +32,7 @@ public sealed class TraySettingsStore
         try
         {
             var json = File.ReadAllText(_path);
-            return JsonSerializer.Deserialize(json, TraySettingsContext.Default.TraySettings) ?? new TraySettings();
+            return JsonSerializer.Deserialize<TraySettings>(json, JsonOptions) ?? new TraySettings();
         }
         catch
         {
@@ -45,7 +46,7 @@ public sealed class TraySettingsStore
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
 
-        var json = JsonSerializer.Serialize(settings, TraySettingsContext.Default.TraySettings);
+        var json = JsonSerializer.Serialize(settings, JsonOptions);
         File.WriteAllText(_path, json);
     }
 }
@@ -53,9 +54,4 @@ public sealed class TraySettingsStore
 public sealed class TraySettings
 {
     public string ServerUrl { get; set; } = "http://localhost:8000";
-}
-
-[JsonSerializable(typeof(TraySettings))]
-internal partial class TraySettingsContext : JsonSerializerContext
-{
 }

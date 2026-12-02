@@ -7,6 +7,8 @@ public sealed class FailingSproutShieldApiClient : ISproutShieldApiClient
 {
     public void SetAccessToken(string accessToken) { }
 
+    public void SetBaseUrl(string baseUrl) { }
+
     public Task<PairingResult> PairAsync(string pairingCode, string deviceName, CancellationToken cancellationToken = default)
         => throw new InvalidOperationException("Simulated failure");
 
