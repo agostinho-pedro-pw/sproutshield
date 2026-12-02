@@ -15,13 +15,23 @@ data class Policy(
     val appRules: List<AppRule> = emptyList(),
     val webRules: List<WebRule> = emptyList(),
     val timeRules: List<TimeRule> = emptyList(),
-    val locationRules: List<LocationRule> = emptyList()
+    val locationRules: List<LocationRule> = emptyList(),
+    val mlSettings: MlSettings = MlSettings()
 ) {
     /** All package names that should be blocked right now. */
     fun blockedPackages(): Set<String> = appRules
         .filter { it.action.equals("block", ignoreCase = true) }
         .map { it.packageName }
         .toSet()
+
+    /** True if screen-text analysis is enabled for the given package. */
+    fun shouldScanPackage(packageName: String): Boolean {
+        if (!mlSettings.screenTextAnalysisEnabled) return false
+        return when (mlSettings.scanMode) {
+            "selected" -> packageName in mlSettings.scanPackages
+            else -> true
+        }
+    }
 }
 
 data class AppRule(
@@ -48,6 +58,22 @@ data class LocationRule(
     val longitude: Double,
     val radiusMeters: Double,
     val action: String
+)
+
+/**
+ * On-device ML / screen-text analysis settings.
+ *
+ * These defaults are conservative to protect battery. Parents can override them
+ * via a policy rule of type "ml" sent from the dashboard.
+ */
+data class MlSettings(
+    val screenTextAnalysisEnabled: Boolean = true,
+    val scanMode: String = "all", // "all" or "selected"
+    val scanPackages: Set<String> = emptySet(),
+    val scanIntervalSeconds: Int = 5,
+    val maxTextLength: Int = 2000,
+    val pauseOnLowBattery: Boolean = true,
+    val pauseWhenScreenOff: Boolean = true
 )
 
 /**
@@ -140,12 +166,15 @@ fun PolicyResponse.toPolicy(): Policy {
         }
     }
 
+    val mlSettings = parseMlSettings(rules)
+
     return Policy(
         version = version,
         appRules = parsedAppRules,
         webRules = parsedWebRules,
         timeRules = parsedTimeRules,
-        locationRules = parsedLocationRules
+        locationRules = parsedLocationRules,
+        mlSettings = mlSettings
     )
 }
 
@@ -154,3 +183,49 @@ fun PolicyResponse.toPolicy(): Policy {
  */
 fun PolicyResponse.toPolicy(rules: List<PolicyRuleDto>): Policy =
     copy(rules = rules).toPolicy()
+
+private fun parseMlSettings(rules: List<PolicyRuleDto>?): MlSettings {
+    val mlRule = rules?.firstOrNull { it.type?.lowercase() == "ml" }
+        ?: return MlSettings()
+    val details = mlRule.details ?: return MlSettings()
+
+    fun Map<String, Any>.bool(key: String, default: Boolean): Boolean {
+        return when (val v = this[key]) {
+            is Boolean -> v
+            is String -> v.toBooleanStrictOrNull() ?: default
+            else -> default
+        }
+    }
+
+    fun Map<String, Any>.int(key: String, default: Int): Int {
+        return when (val v = this[key]) {
+            is Int -> v
+            is Number -> v.toInt()
+            is String -> v.toIntOrNull() ?: default
+            else -> default
+        }
+    }
+
+    fun Map<String, Any>.string(key: String, default: String): String {
+        return this[key]?.toString() ?: default
+    }
+
+    fun Map<String, Any>.stringSet(key: String): Set<String> {
+        val value = this[key] ?: return emptySet()
+        return when (value) {
+            is List<*> -> value.mapNotNull { it?.toString() }.toSet()
+            is String -> value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            else -> emptySet()
+        }
+    }
+
+    return MlSettings(
+        screenTextAnalysisEnabled = details.bool("screen_text_analysis_enabled", true),
+        scanMode = details.string("scan_mode", "all").lowercase(),
+        scanPackages = details.stringSet("scan_packages"),
+        scanIntervalSeconds = details.int("scan_interval_seconds", 5),
+        maxTextLength = details.int("max_text_length", 2000),
+        pauseOnLowBattery = details.bool("pause_on_low_battery", true),
+        pauseWhenScreenOff = details.bool("pause_when_screen_off", true)
+    )
+}

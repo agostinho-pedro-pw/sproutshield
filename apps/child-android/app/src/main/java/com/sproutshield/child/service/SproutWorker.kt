@@ -65,7 +65,10 @@ class SproutWorker(
             Log.e(TAG, "Location read failed", e)
         }
 
-        // 3. Check-in heartbeat
+        // 3. Flush any queued alerts that could not be sent while offline.
+        AlertReporter.getInstance(applicationContext).flush()
+
+        // 4. Check-in heartbeat
         repository.checkIn().onFailure {
             Log.e(TAG, "Check-in failed", it)
         }

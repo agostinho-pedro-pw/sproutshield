@@ -8,7 +8,7 @@ This is the Android app that runs on the child's device. It enforces rules local
 - **Secure credential storage** — `device_id`, `access_token`, and `family_id` are stored with `EncryptedSharedPreferences`.
 - **Background sync** — periodic WorkManager task fetches policy, uploads location, and sends check-in heartbeats.
 - **App blocking** — accessibility service detects foreground apps and blocks packages listed in `policy.app_rules` (action = `block`).
-- **Alert reporting** — helper that POSTs alerts to `/devices/{id}/alerts`.
+- **Alert reporting** — helper that POSTs alerts to `/devices/{id}/alerts`. Alerts are queued locally and retried when the device is offline.
 - **Mock backend** — built-in mock API lets you test pairing without a real server.
 
 - **On-device risk analysis** — Lighthouse Keeper text classifier runs locally. It can analyse text manually or scan on-screen text via the AccessibilityService and alert on high-risk content.
@@ -32,7 +32,10 @@ app/src/main/java/com/sproutshield/child/
 ├── SproutApplication.kt
 ├── data/
 │   ├── local/
-│   │   └── SecureStorage.kt          # Encrypted credentials
+│   │   ├── SecureStorage.kt          # Encrypted credentials
+│   │   ├── AppDatabase.kt            # Room database for offline alert queue
+│   │   ├── PendingAlert.kt           # Alert queue entity
+│   │   └── PendingAlertDao.kt        # Alert queue DAO
 │   ├── model/
 │   │   └── Policy.kt                  # Normalised policy + parser
 │   ├── remote/

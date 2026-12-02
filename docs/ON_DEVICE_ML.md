@@ -123,6 +123,7 @@ The Android app now includes:
 - `ScreenTextAnalyzer` — reads on-screen text via the AccessibilityService and runs Lighthouse Keeper against it automatically.
 - A manual "Analyse message" test UI on the home screen.
 - Auto-alert to the parent dashboard when a `high` or `review` severity risk is detected.
+- Offline alert queue — threats detected without connectivity are stored locally and flushed when the network returns.
 
 ### Download the model
 

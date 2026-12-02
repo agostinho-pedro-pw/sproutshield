@@ -67,18 +67,43 @@ class PolicyTest {
     }
 
     @Test
-    fun `web rules are parsed from flat rules`() {
+    fun `ml rule parses scan settings`() {
         val response = PolicyResponse(
             version = 1,
             rules = listOf(
-                PolicyRuleDto(type = "web", action = "block", target = "gambling")
+                PolicyRuleDto(
+                    type = "ml",
+                    action = "scan",
+                    details = mapOf(
+                        "scan_mode" to "selected",
+                        "scan_packages" to listOf("com.whatsapp", "com.instagram.android"),
+                        "scan_interval_seconds" to 10,
+                        "max_text_length" to 1500,
+                        "pause_on_low_battery" to true,
+                        "pause_when_screen_off" to false
+                    )
+                )
             )
         )
 
         val policy = response.toPolicy()
 
-        assertEquals(1, policy.webRules.size)
-        assertEquals("gambling", policy.webRules[0].category)
-        assertEquals("block", policy.webRules[0].action)
+        assertEquals("selected", policy.mlSettings.scanMode)
+        assertEquals(setOf("com.whatsapp", "com.instagram.android"), policy.mlSettings.scanPackages)
+        assertEquals(10, policy.mlSettings.scanIntervalSeconds)
+        assertEquals(1500, policy.mlSettings.maxTextLength)
+        assertTrue(policy.mlSettings.pauseOnLowBattery)
+        assertEquals(false, policy.mlSettings.pauseWhenScreenOff)
+        assertTrue(policy.shouldScanPackage("com.whatsapp"))
+        assertTrue(policy.shouldScanPackage("com.instagram.android"))
+        assertEquals(false, policy.shouldScanPackage("com.unknown.app"))
+    }
+
+    @Test
+    fun `default ml settings scan all packages`() {
+        val policy = PolicyResponse(version = 1).toPolicy()
+
+        assertEquals("all", policy.mlSettings.scanMode)
+        assertTrue(policy.shouldScanPackage("com.anything.app"))
     }
 }

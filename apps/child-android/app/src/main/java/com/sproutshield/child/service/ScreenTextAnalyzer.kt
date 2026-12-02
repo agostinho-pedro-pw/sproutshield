@@ -1,15 +1,18 @@
 package com.sproutshield.child.service
 
 import android.accessibilityservice.AccessibilityService
-import android.util.Log
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityNodeInfo
-import com.sproutshield.child.ml.RiskResult
 import com.sproutshield.child.ml.TextRiskAnalyzer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 
@@ -17,20 +20,62 @@ import java.security.MessageDigest
  * Reads on-screen text via the AccessibilityService and runs the on-device
  * Lighthouse Keeper classifier against it.
  *
+ * Behaviour is controlled by [PolicyCache.current().mlSettings] so parents can
+ * choose scan mode, interval, and power-saving options from the dashboard.
+ *
  * Raw text never leaves the device. Only the category, severity, and a content
  * fingerprint are included in parent alerts.
  */
 class ScreenTextAnalyzer(service: AccessibilityService) {
 
+    private val context = service.applicationContext
     private val analyzer = TextRiskAnalyzer.create(service)
     private val alertReporter = AlertReporter.getInstance(service)
+    private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var lastAnalyzedText: String? = null
     private var lastAnalyzedAt = 0L
+    private var screenOn = true
+    private var lowBattery = false
+
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOn = false
+                Intent.ACTION_SCREEN_ON -> screenOn = true
+                Intent.ACTION_BATTERY_LOW -> lowBattery = true
+                Intent.ACTION_BATTERY_OKAY -> lowBattery = false
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                    val pct = if (scale > 0) level * 100 / scale else 100
+                    lowBattery = pct <= LOW_BATTERY_PCT
+                }
+            }
+        }
+    }
+
+    init {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_BATTERY_LOW)
+            addAction(Intent.ACTION_BATTERY_OKAY)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        context.registerReceiver(powerReceiver, filter)
+        lowBattery = isLowBatteryNow()
+        screenOn = powerManager.isInteractive
+    }
 
     fun destroy() {
         scope.cancel()
+        try {
+            context.unregisterReceiver(powerReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Already unregistered.
+        }
     }
 
     /**
@@ -42,19 +87,22 @@ class ScreenTextAnalyzer(service: AccessibilityService) {
         if (analyzer == null) return
         if (root == null) return
 
+        val settings = PolicyCache.current().mlSettings
+        if (!settings.screenTextAnalysisEnabled) return
+        if (!PolicyCache.current().shouldScanPackage(packageName)) return
+        if (settings.pauseWhenScreenOff && !screenOn) return
+        if (settings.pauseOnLowBattery && lowBattery) return
+
+        val debounceMs = settings.scanIntervalSeconds * 1000L
         val now = System.currentTimeMillis()
-        if (now - lastAnalyzedAt < DEBOUNCE_MS) return
+        if (now - lastAnalyzedAt < debounceMs) return
         lastAnalyzedAt = now
 
         scope.launch {
-            // Collecting text from the node tree can be slow; do it on IO.
-            val text = extractText(root)
+            val text = extractText(root, settings.maxTextLength)
             if (text.isBlank()) return@launch
             if (text == lastAnalyzedText) return@launch
             lastAnalyzedText = text
-
-            // Small delay to batch rapid content changes.
-            delay(DEBOUNCE_MS / 2)
 
             val result = analyzer.analyze(text) ?: return@launch
             if (result.severity !in REPORT_SEVERITIES) return@launch
@@ -74,16 +122,25 @@ class ScreenTextAnalyzer(service: AccessibilityService) {
         }
     }
 
-    private fun extractText(node: AccessibilityNodeInfo?): String {
+    private fun extractText(node: AccessibilityNodeInfo?, maxLength: Int): String {
         if (node == null) return ""
         val sb = StringBuilder()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(node)
-        while (queue.isNotEmpty()) {
+        while (queue.isNotEmpty() && sb.length < maxLength) {
             val n = queue.removeFirst()
-            n.text?.toString()?.let { if (it.isNotBlank()) sb.appendLine(it) }
-            n.contentDescription?.toString()?.let { if (it.isNotBlank()) sb.appendLine(it) }
+            n.text?.toString()?.let {
+                if (it.isNotBlank() && sb.length + it.length + 1 <= maxLength) {
+                    sb.appendLine(it)
+                }
+            }
+            n.contentDescription?.toString()?.let {
+                if (it.isNotBlank() && sb.length + it.length + 1 <= maxLength) {
+                    sb.appendLine(it)
+                }
+            }
             for (i in 0 until n.childCount) {
+                if (sb.length >= maxLength) break
                 n.getChild(i)?.let { queue.add(it) }
             }
             n.recycle()
@@ -99,9 +156,16 @@ class ScreenTextAnalyzer(service: AccessibilityService) {
             .joinToString("") { "%02x".format(it) }
     }
 
+    private fun isLowBatteryNow(): Boolean {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val pct = if (scale > 0) level * 100 / scale else 100
+        return pct <= LOW_BATTERY_PCT
+    }
+
     companion object {
-        private const val TAG = "ScreenTextAnalyzer"
-        private const val DEBOUNCE_MS = 2_000L
+        private const val LOW_BATTERY_PCT = 20
         private val REPORT_SEVERITIES = setOf("high", "review")
     }
 }
