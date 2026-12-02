@@ -118,6 +118,34 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task PostAlertAsync_Sends_Authorization_Header_When_Token_Set()
+    {
+        HttpRequestMessage? captured = null;
+        var handler = new TestMessageHandler(request =>
+        {
+            captured = request;
+            return new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = new StringContent("{\"id\":\"alert-1\",\"received\":true}"),
+            };
+        });
+
+        var client = CreateClient(handler);
+        client.SetAccessToken("my-device-token");
+        await client.PostAlertAsync("dev-123", new AlertPayload
+        {
+            Category = "test",
+            Severity = "low",
+            Summary = "summary",
+        });
+
+        Assert.NotNull(captured);
+        Assert.NotNull(captured!.Headers.Authorization);
+        Assert.Equal("Bearer", captured.Headers.Authorization.Scheme);
+        Assert.Equal("my-device-token", captured.Headers.Authorization.Parameter);
+    }
+
+    [Fact]
     public async Task PostAlertAsync_Returns_Null_On_Failure()
     {
         var handler = new TestMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest));

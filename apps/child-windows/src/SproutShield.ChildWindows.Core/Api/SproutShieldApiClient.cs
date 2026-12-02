@@ -57,8 +57,17 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
 
     public async Task<Policy> GetPolicyAsync(string deviceId, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.GetAsync(MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/policy"), cancellationToken);
-        await ThrowIfErrorAsync(response, cancellationToken);
+        var response = await SendAuthorizedAsync(
+            HttpMethod.Get,
+            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/policy",
+            null,
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("Policy fetch failed: {StatusCode} {Reason}", (int)response.StatusCode, response.ReasonPhrase);
+            return new Policy();
+        }
 
         var policy = await response.Content.ReadFromJsonAsync<Policy>(cancellationToken: cancellationToken);
         return policy ?? new Policy();
@@ -66,8 +75,9 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
 
     public async Task<bool> PostLocationAsync(string deviceId, LocationUpdate location, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PostAsJsonAsync(
-            MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/location"),
+        var response = await SendAuthorizedAsync(
+            HttpMethod.Post,
+            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/location",
             location,
             cancellationToken);
 
@@ -82,8 +92,9 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
 
     public async Task<bool> CheckInAsync(string deviceId, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PostAsync(
-            MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/check-in"),
+        var response = await SendAuthorizedAsync(
+            HttpMethod.Post,
+            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/check-in",
             null,
             cancellationToken);
 
@@ -98,8 +109,9 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
 
     public async Task<AlertResponse?> PostAlertAsync(string deviceId, AlertPayload alert, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PostAsJsonAsync(
-            MakeUri($"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/alerts"),
+        var response = await SendAuthorizedAsync(
+            HttpMethod.Post,
+            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/alerts",
             alert,
             cancellationToken);
 
@@ -129,15 +141,20 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         return trimmed;
     }
 
-    private async Task<HttpResponseMessage> SendAuthorizedAsync(Func<HttpRequestMessage> requestFactory, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAuthorizedAsync<T>(
+        HttpMethod method,
+        string relativePath,
+        T? body,
+        CancellationToken cancellationToken)
     {
-        var request = requestFactory();
+        var request = new HttpRequestMessage(method, MakeUri(relativePath));
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+
         if (!string.IsNullOrEmpty(_accessToken))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
 
-        var response = await _httpClient.SendAsync(request, cancellationToken);
-        await ThrowIfErrorAsync(response, cancellationToken);
-        return response;
+        return await _httpClient.SendAsync(request, cancellationToken);
     }
 
     private static async Task ThrowIfErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
