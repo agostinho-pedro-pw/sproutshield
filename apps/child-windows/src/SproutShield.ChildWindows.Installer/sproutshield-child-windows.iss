@@ -1,0 +1,58 @@
+; Inno Setup script for SproutShield Child Agent (Windows Service + Tray)
+; Build with: iscc scripts\sproutshield-child-windows.iss
+; Assumes Service + Tray have been published to:
+;   apps\child-windows\src\SproutShield.ChildWindows.Installer\publish
+
+#define MyAppName "SproutShield Child Agent"
+#define MyAppShortName "SproutShieldChild"
+#define MyAppVersion "0.1.0"
+#define MyAppPublisher "SproutShield"
+#define MyAppURL "https://github.com/jodendaal/sproutshield"
+#define ServiceName "SproutShieldChild"
+#define ServiceDisplayName "SproutShield Child Agent"
+
+[Setup]
+AppId={{B1C3F5E7-9A2D-4E6B-8C1F-7D3E9A5B2C4D}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+AppUpdatesURL={#MyAppURL}
+DefaultDirName={autopf}\SproutShield\ChildAgent
+DefaultGroupName=SproutShield
+DisableProgramGroupPage=no
+PrivilegesRequired=admin
+OutputDir=.\Output
+OutputBaseFilename=sproutshield-child-agent-{#MyAppVersion}-setup
+Compression=lzma
+SolidCompression=yes
+WizardStyle=modern
+MinVersion=10.0
+UninstallDisplayIcon={app}\SproutShield.ChildWindows.Tray.exe
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "launchtray"; Description: "Launch SproutShield tray app after installation"; GroupDescription: "Additional tasks:"; Flags: unchecked
+
+[Files]
+Source: ".\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\SproutShield Child Tray"; Filename: "{app}\SproutShield.ChildWindows.Tray.exe"
+Name: "{group}\Uninstall SproutShield Child Agent"; Filename: "{uninstallexe}"
+
+[Run]
+; Install and start the Windows service
+Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""{app}\SproutShield.ChildWindows.Service.exe"" start= auto displayname= ""{#ServiceDisplayName}"""; Flags: runhidden
+Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden
+; Optionally launch tray app
+Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Description: "Launch SproutShield tray app"; Flags: nowait postinstall skipifsilent unchecked
+
+[UninstallRun]
+; Stop and remove the service
+Filename: "{sys}\sc.exe"; Parameters: "stop {#ServiceName}"; Flags: runhidden
+Filename: "{sys}\sc.exe"; Parameters: "delete {#ServiceName}"; Flags: runhidden

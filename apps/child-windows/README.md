@@ -76,19 +76,25 @@ dotnet run --SproutShield:BaseUrl "http://localhost:8000" --SproutShield:UseMock
 
 Use `--SproutShield:UseMockBackend true` to run against the in-memory mock backend without a server.
 
-### Install as a Windows Service (simple)
+### Install with the setup wizard (recommended)
 
-Open PowerShell **as Administrator** and run:
+1. Download `sproutshield-child-agent-X.Y.Z-setup.exe` from the [latest GitHub Release](https://github.com/jodendaal/sproutshield/releases/latest).
+2. Run it **as Administrator**.
+3. The installer will:
+   - Copy the agent files to `C:\Program Files\SproutShield\ChildAgent`
+   - Install `SproutShieldChild` as an auto-start Windows Service.
+   - Start the service.
+   - Create a Start Menu shortcut for the tray app.
+
+To uninstall, use Windows **Add or remove programs** or run the installer again and choose **Remove**.
+
+### Install as a Windows Service with PowerShell
+
+If you prefer not to use the installer, open PowerShell **as Administrator** and run:
 
 ```powershell
 .\scripts\install-windows-service.ps1
 ```
-
-This will:
-1. Download the Lighthouse Keeper model if it is missing.
-2. Publish the Service executable.
-3. Install `SproutShieldChild` as an auto-start Windows Service running as LocalSystem.
-4. Start the service.
 
 To remove it later:
 

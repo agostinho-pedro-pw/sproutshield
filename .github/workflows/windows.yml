@@ -42,11 +42,31 @@ jobs:
       - name: Run tests
         run: dotnet test SproutShield.ChildWindows.sln --configuration Release --no-build --verbosity normal
 
-      - name: Upload build artifacts
+      - name: Publish Service and Tray
+        run: |
+          $publishDir = "src/SproutShield.ChildWindows.Installer/publish"
+          New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
+          dotnet publish src/SproutShield.ChildWindows.Service --configuration Release --runtime win-x64 --self-contained false --no-build -o $publishDir
+          dotnet publish src/SproutShield.ChildWindows.Tray --configuration Release --runtime win-x64 --self-contained false --no-build -o $publishDir
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress --yes
+
+      - name: Build installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe"
+          & $iscc "src\SproutShield.ChildWindows.Installer\sproutshield-child-windows.iss"
+
+      - name: Upload standalone Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: sproutshield-child-windows-release
-          path: |
-            apps/child-windows/src/SproutShield.ChildWindows.Core/bin/Release/net8.0/
-            apps/child-windows/src/SproutShield.ChildWindows.Service/bin/Release/net8.0/
+          path: apps/child-windows/src/SproutShield.ChildWindows.Installer/publish
+          if-no-files-found: error
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sproutshield-child-windows-installer
+          path: apps/child-windows/src/SproutShield.ChildWindows.Installer/Output/*.exe
           if-no-files-found: error
