@@ -56,7 +56,7 @@ public sealed class TextRiskAnalyzer : IDisposable
             if (level == 0) continue;
             if (1f - p[0] < _minRisk) continue;
 
-            var bonus = 0.06f * (1f - LighthouseConfig.TieBreakOrder.IndexOf(LighthouseConfig.Categories[c]) / (float)LighthouseConfig.Categories.Count);
+            var bonus = 0.06f * (1f - LighthouseConfig.TieBreakOrder.ToList().IndexOf(LighthouseConfig.Categories[c]) / (float)LighthouseConfig.Categories.Count);
             var score = p[level] + bonus;
             if (level > bestLevel || (level == bestLevel && score > bestScore))
             {
@@ -88,7 +88,7 @@ public sealed class TextRiskAnalyzer : IDisposable
         for (int i = 0; i < ids.Length; i++)
             inputTensor[0, i] = ids[i];
 
-        using var input = NamedOnnxValue.CreateFromTensor(_session.InputNames[0], inputTensor);
+        var input = NamedOnnxValue.CreateFromTensor(_session.InputNames[0], inputTensor);
         using var outputs = _session.Run(new[] { input });
         var output = outputs[0].AsTensor<float>();
         if (output is null)
