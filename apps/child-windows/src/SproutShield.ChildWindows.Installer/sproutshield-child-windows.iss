@@ -49,6 +49,8 @@ Name: "{group}\Uninstall SproutShield Child Agent"; Filename: "{uninstallexe}"
 ; Install and start the Windows service
 Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""{app}\SproutShield.ChildWindows.Service.exe"" start= auto displayname= ""{#ServiceDisplayName}"""; Flags: runhidden
 Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden
+; Grant Users permission to edit appsettings.json from the tray app
+Filename: "{sys}\cmd.exe"; Parameters: "/c icacls ""{app}\appsettings.json"" /grant Users:M"; Flags: runhidden
 ; Optionally launch tray app
 Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Description: "Launch SproutShield tray app"; Flags: nowait postinstall skipifsilent unchecked
 

@@ -18,6 +18,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private readonly IAlertReporter _alertReporter;
     private readonly TextRiskAnalyzer? _textRiskAnalyzer;
     private readonly TraySettingsStore _settingsStore;
+    private readonly ServiceSettingsWriter _serviceSettingsWriter;
 
     private string _pairingCode = string.Empty;
     private string _deviceName = Environment.MachineName;
@@ -39,6 +40,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         _alertReporter = alertReporter ?? throw new ArgumentNullException(nameof(alertReporter));
         _textRiskAnalyzer = textRiskAnalyzer;
         _settingsStore = settingsStore ?? TraySettingsStore.Default();
+        _serviceSettingsWriter = new ServiceSettingsWriter();
 
         PairCommand = new RelayCommand(async _ => await PairAsync(), _ => !IsBusy);
         UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy);
@@ -69,6 +71,22 @@ public sealed class PairingViewModel : INotifyPropertyChanged
             {
                 _apiClient.SetBaseUrl(value);
                 SaveSettings();
+
+                if (_serviceSettingsWriter.TryUpdateBaseUrl(value, out var updateMessage))
+                {
+                    if (_serviceSettingsWriter.TryRestartService(out var restartMessage))
+                    {
+                        StatusMessage = $"Server URL saved and service restarted. {restartMessage}";
+                    }
+                    else
+                    {
+                        StatusMessage = $"Server URL saved. {updateMessage} Restart the SproutShieldChild service to apply the new URL. ({restartMessage})";
+                    }
+                }
+                else
+                {
+                    StatusMessage = $"Tray URL saved. {updateMessage}";
+                }
             }
         }
     }
