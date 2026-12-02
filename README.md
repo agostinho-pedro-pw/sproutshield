@@ -7,7 +7,7 @@
 
 > **Grow safe. Stay connected.**
 
-SproutShield is a **free, open-source parental control platform** for Android. It helps families set healthy digital boundaries — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — while keeping the child's data as local and transparent as possible.
+SproutShield is a **free, open-source parental control platform** for Android and Windows. It helps families set healthy digital boundaries — screen-time limits, app blocking, web filtering, location awareness, and on-device risk alerts — while keeping the child's data as local and transparent as possible.
 
 This project started as a self-hostable, auditable alternative to apps like [Bark](https://www.bark.us). Instead of routing all of your child's messages and browsing history through a third-party cloud, SproutShield enforces rules **on the device** and only sends the minimum necessary data to the parent dashboard or optional self-hosted server.
 
@@ -18,6 +18,7 @@ This project started as a self-hostable, auditable alternative to apps like [Bar
 ## 🚀 What we're building
 
 - **Child Android app** — native Kotlin + Jetpack Compose that lives on the child's device and enforces rules locally.
+- **Child Windows agent** — C# / .NET 8 Windows Service + WPF tray app with UI Automation text analysis and web/app blocking.
 - **Parent dashboard** — Next.js web app for managing family devices, viewing alerts, and tracking location.
 - **Optional sync server + LLM stack** — FastAPI backend with Docker Compose profiles for local Ollama or LiteLLM-powered risk analysis.
 
