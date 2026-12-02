@@ -5,7 +5,7 @@
 
 #define MyAppName "SproutShield Child Agent"
 #define MyAppShortName "SproutShieldChild"
-#define MyAppVersion "0.1.13"
+#define MyAppVersion "0.1.14"
 #define MyAppPublisher "SproutShield"
 #define MyAppURL "https://github.com/jodendaal/sproutshield"
 #define ServiceName "SproutShieldChild"
@@ -36,7 +36,8 @@ UninstallDisplayIcon={app}\SproutShield.ChildWindows.Tray.exe
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "launchtray"; Description: "Launch SproutShield tray app after installation"; GroupDescription: "Additional tasks:"; Flags: unchecked
+Name: "launchtray"; Description: "Launch SproutShield tray app after installation"; GroupDescription: "Additional tasks:"; Flags: checked
+Name: "startuptray"; Description: "Start SproutShield tray app at Windows startup"; GroupDescription: "Additional tasks:"; Flags: checked
 
 [Files]
 ; Published Service + Tray binaries and dependencies
@@ -47,6 +48,9 @@ Source: "..\..\..\..\keeper\*"; DestDir: "{app}\keeper"; Flags: ignoreversion re
 [Icons]
 Name: "{group}\SproutShield Child Tray"; Filename: "{app}\SproutShield.ChildWindows.Tray.exe"
 Name: "{group}\Uninstall SproutShield Child Agent"; Filename: "{uninstallexe}"
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SproutShieldChildTray"; ValueData: """{app}\SproutShield.ChildWindows.Tray.exe"""; Flags: uninsdeletevalue; Tasks: startuptray
 
 [Run]
 ; Install and start the Windows service
