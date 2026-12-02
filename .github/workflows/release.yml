@@ -48,6 +48,52 @@ jobs:
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Wait for Windows CI artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            run=$(gh run list --workflow windows.yml --branch main --json databaseId,headSha,status,conclusion --limit 20 | jq -c '.[] | select(.headSha == "${{ github.sha }}")' | head -1)
+            if [ -n "$run" ]; then
+              status=$(echo "$run" | jq -r '.status')
+              conclusion=$(echo "$run" | jq -r '.conclusion')
+              if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
+                echo "Windows CI is ready."
+                exit 0
+              elif [ "$status" = "completed" ]; then
+                echo "Windows CI failed: $conclusion"
+                exit 1
+              fi
+            fi
+            echo "Waiting for Windows CI... attempt $i"
+            sleep 30
+          done
+          echo "Timed out waiting for Windows CI"
+          exit 1
+
+      - name: Wait for Android CI artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            run=$(gh run list --workflow android.yml --branch main --json databaseId,headSha,status,conclusion --limit 20 | jq -c '.[] | select(.headSha == "${{ github.sha }}")' | head -1)
+            if [ -n "$run" ]; then
+              status=$(echo "$run" | jq -r '.status')
+              conclusion=$(echo "$run" | jq -r '.conclusion')
+              if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
+                echo "Android CI is ready."
+                exit 0
+              elif [ "$status" = "completed" ]; then
+                echo "Android CI failed: $conclusion"
+                exit 1
+              fi
+            fi
+            echo "Waiting for Android CI... attempt $i"
+            sleep 30
+          done
+          echo "Timed out waiting for Android CI"
+          exit 1
+
       - name: Update latest tag (for rolling releases)
         if: steps.resolve.outputs.tag == 'latest'
         run: |
