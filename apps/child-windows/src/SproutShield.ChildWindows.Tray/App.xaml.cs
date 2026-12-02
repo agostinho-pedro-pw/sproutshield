@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.Configuration;
+using SproutShield.ChildWindows.Core.ML;
 using SproutShield.ChildWindows.Core.Reporting;
 using SproutShield.ChildWindows.Core.Security;
 using SproutShield.ChildWindows.Tray.ViewModels;
