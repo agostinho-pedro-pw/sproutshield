@@ -19,9 +19,11 @@ import com.sproutshield.child.MainActivity
 class SproutAccessibilityService : AccessibilityService() {
 
     private var lastBlockedPackage: String? = null
+    private lateinit var screenTextAnalyzer: ScreenTextAnalyzer
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        screenTextAnalyzer = ScreenTextAnalyzer(this)
         AlertReporter.getInstance(this).report(
             category = "accessibility",
             severity = "low",
@@ -29,9 +31,21 @@ class SproutAccessibilityService : AccessibilityService() {
         )
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+    override fun onDestroy() {
+        if (::screenTextAnalyzer.isInitialized) {
+            screenTextAnalyzer.destroy()
+        }
+        super.onDestroy()
+    }
 
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> handleWindowStateChange(event)
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> handleWindowContentChanged(event)
+        }
+    }
+
+    private fun handleWindowStateChange(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString() ?: return
         if (packageName == selfPackageName || packageName == "com.android.systemui") return
 
@@ -39,6 +53,15 @@ class SproutAccessibilityService : AccessibilityService() {
         if (packageName in blockedPackages) {
             blockApp(packageName)
         }
+    }
+
+    private fun handleWindowContentChanged(event: AccessibilityEvent) {
+        val packageName = event.packageName?.toString() ?: return
+        if (packageName == selfPackageName || packageName == "com.android.systemui") return
+
+        // Analyse the currently active window content for risky text.
+        val root = rootInActiveWindow ?: return
+        screenTextAnalyzer.analyze(root, packageName)
     }
 
     override fun onInterrupt() {

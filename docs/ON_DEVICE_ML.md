@@ -120,8 +120,9 @@ The on-device path handles the vast majority of cases privately. The server-side
 The Android app now includes:
 - `TextRiskAnalyzer` in `com.sproutshield.child.ml` — loads `keeper.onnx` and `keeper.spm` from assets and runs inference with ONNX Runtime Mobile.
 - `KeeperTokenizer` — a pure-Kotlin SentencePiece tokenizer (adapted from the Lighthouse project).
+- `ScreenTextAnalyzer` — reads on-screen text via the AccessibilityService and runs Lighthouse Keeper against it automatically.
 - A manual "Analyse message" test UI on the home screen.
-- Auto-alert to the parent dashboard when a `high` severity risk is detected.
+- Auto-alert to the parent dashboard when a `high` or `review` severity risk is detected.
 
 ### Download the model
 

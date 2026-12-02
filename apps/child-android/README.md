@@ -11,7 +11,7 @@ This is the Android app that runs on the child's device. It enforces rules local
 - **Alert reporting** — helper that POSTs alerts to `/devices/{id}/alerts`.
 - **Mock backend** — built-in mock API lets you test pairing without a real server.
 
-- **On-device risk analysis** — Lighthouse Keeper text classifier runs locally and alerts on high-risk content.
+- **On-device risk analysis** — Lighthouse Keeper text classifier runs locally. It can analyse text manually or scan on-screen text via the AccessibilityService and alert on high-risk content.
 
 ## Tech stack
 
@@ -44,12 +44,13 @@ app/src/main/java/com/sproutshield/child/
 │   └── repository/
 │       └── ChildRepository.kt         # Backend calls + Result wrapper
 ├── service/
-│   ├── SproutAccessibilityService.kt  # App blocking
+│   ├── SproutAccessibilityService.kt  # App blocking + screen-text analysis
 │   ├── SproutWorker.kt                # Periodic policy/location/check-in sync
 │   ├── LocationTracker.kt             # Fused location wrapper
 │   ├── AlertReporter.kt               # Fire-and-forget alerts
 │   ├── PolicyCache.kt                 # In-memory active policy
-│   └── BootReceiver.kt                # Reschedule sync after reboot
+│   ├── BootReceiver.kt                # Reschedule sync after reboot
+│   └── ScreenTextAnalyzer.kt          # Accessibility text → Lighthouse Keeper
 ├── ml/
 │   ├── TextRiskAnalyzer.kt            # Lighthouse Keeper ONNX inference
 │   ├── KeeperTokenizer.kt             # Pure-Kotlin SentencePiece tokenizer
@@ -139,5 +140,6 @@ Unit tests cover:
 - Screen-time limits and schedules
 - VPN-based web filtering
 - Geofences
-- Accessibility-service screen-text capture feeding Lighthouse Keeper
+- Finer-grained app watchlists for screen-text analysis
+- Keyword/slang fallback alongside Lighthouse Keeper
 - Tamper resistance and uninstall protection
