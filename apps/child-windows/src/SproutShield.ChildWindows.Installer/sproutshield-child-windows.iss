@@ -36,8 +36,8 @@ UninstallDisplayIcon={app}\SproutShield.ChildWindows.Tray.exe
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "launchtray"; Description: "Launch SproutShield tray app after installation"; GroupDescription: "Additional tasks:"; Flags: checked
-Name: "startuptray"; Description: "Start SproutShield tray app at Windows startup"; GroupDescription: "Additional tasks:"; Flags: checked
+Name: "launchtray"; Description: "Launch SproutShield tray app after installation"; GroupDescription: "Additional tasks:"; Flags: checkedonce
+Name: "startuptray"; Description: "Start SproutShield tray app at Windows startup"; GroupDescription: "Additional tasks:"; Flags: checkedonce
 
 [Files]
 ; Published Service + Tray binaries and dependencies
