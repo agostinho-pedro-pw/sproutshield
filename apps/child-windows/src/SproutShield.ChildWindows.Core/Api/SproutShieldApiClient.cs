@@ -141,15 +141,27 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         return trimmed;
     }
 
-    private async Task<HttpResponseMessage> SendAuthorizedAsync<T>(
+    private async Task<HttpResponseMessage> SendAuthorizedAsync(
         HttpMethod method,
         string relativePath,
-        T? body,
         CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(method, MakeUri(relativePath));
-        if (body is not null)
-            request.Content = JsonContent.Create(body);
+
+        if (!string.IsNullOrEmpty(_accessToken))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendAuthorizedAsync<T>(
+        HttpMethod method,
+        string relativePath,
+        T body,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(method, MakeUri(relativePath));
+        request.Content = JsonContent.Create(body);
 
         if (!string.IsNullOrEmpty(_accessToken))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
