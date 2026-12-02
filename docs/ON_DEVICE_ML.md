@@ -117,7 +117,8 @@ The on-device path handles the vast majority of cases privately. The server-side
 
 ## Implementation in SproutShield
 
-The Android app now includes:
+### Android
+
 - `TextRiskAnalyzer` in `com.sproutshield.child.ml` — loads `keeper.onnx` and `keeper.spm` from assets and runs inference with ONNX Runtime Mobile.
 - `KeeperTokenizer` — a pure-Kotlin SentencePiece tokenizer (adapted from the Lighthouse project).
 - `ScreenTextAnalyzer` — reads on-screen text via the AccessibilityService and runs Lighthouse Keeper against it automatically.
@@ -125,13 +126,29 @@ The Android app now includes:
 - Auto-alert to the parent dashboard when a `high` or `review` severity risk is detected.
 - Offline alert queue — threats detected without connectivity are stored locally and flushed when the network returns.
 
+### Windows
+
+- `TextRiskAnalyzer` in `SproutShield.ChildWindows.Core.ML` — loads `keeper.onnx` and `keeper.spm` from the application directory and runs inference with ONNX Runtime.
+- `KeeperTokenizer` — a C# port of the SentencePiece tokenizer.
+- `UiAutomationTextSource` / `ScreenTextAnalyzer` — captures foreground window text via UI Automation and runs Lighthouse Keeper automatically.
+- Manual "Analyse" test UI in the WPF tray app.
+- SQLite offline alert queue for retrying failed alerts.
+
 ### Download the model
+
+Android:
 
 ```bash
 ./scripts/fetch-keeper.sh
 ```
 
-This downloads the model files into `apps/child-android/app/src/main/assets/`. The files are gitignored to keep the repository small.
+Windows:
+
+```powershell
+.\scripts\fetch-keeper.ps1
+```
+
+This downloads the model files into `apps/child-android/app/src/main/assets/` and a shared `keeper/` directory for Windows. The files are gitignored to keep the repository small.
 
 ### Run tests
 
