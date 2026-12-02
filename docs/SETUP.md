@@ -16,6 +16,8 @@ cd sproutshield
 ./scripts/setup.sh minimal
 ```
 
+The `minimal` profile starts the backend and dashboard with **LLM analysis disabled by default**. All on-device risk detection runs through Lighthouse Keeper, so no API keys or external providers are needed.
+
 Then open:
 - Dashboard: http://localhost:3000
 - API docs: http://localhost:8000/docs
@@ -65,13 +67,13 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 
 Important variables:
 
-| Variable | Purpose |
-|---|---|
-| `JWT_SECRET` | Sign parent auth tokens — change in production! |
-| `LLM_ENABLED` | Turn LLM analysis on/off |
-| `OPENAI_API_KEY` | For OpenAI models via LiteLLM |
-| `ANTHROPIC_API_KEY` | For Anthropic models via LiteLLM |
-| `GROQ_API_KEY` | For Groq models via LiteLLM |
+|| Variable | Purpose |
+|---|---|---|
+|| `JWT_SECRET` | Sign parent auth tokens — change in production! |
+|| `LLM_ENABLED` | Turn optional LLM analysis on/off (default: `false`) |
+|| `OPENAI_API_KEY` | For OpenAI models via LiteLLM (only if LLM enabled) |
+|| `ANTHROPIC_API_KEY` | For Anthropic models via LiteLLM (only if LLM enabled) |
+|| `GROQ_API_KEY` | For Groq models via LiteLLM (only if LLM enabled) |
 
 ## Updating
 

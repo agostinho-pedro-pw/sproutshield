@@ -1,8 +1,25 @@
 # LLM Integration in SproutShield
 
-SproutShield uses LLMs **only for risk analysis**, never for storing or reading full message histories. LLMs are entirely optional — the app works without them using on-device keyword/slang detection.
+SproutShield uses **Lighthouse Keeper** as the primary on-device text-risk classifier. LLM analysis is **entirely optional** and runs server-side only when explicitly enabled.
 
-## Why use an LLM?
+## What the LLM does (and does not do)
+
+### When `LLM_ENABLED=false` (default)
+
+- The child device runs **Lighthouse Keeper** locally. It detects grooming, sextortion, self-harm, scams, violence, and other risks without sending raw text to the server.
+- Alerts are sent to the parent dashboard with the category, severity, and confidence from Lighthouse Keeper.
+- No LLM calls are made. No API keys or external providers are needed.
+- This is the recommended default for privacy, battery life, and cost.
+
+### When `LLM_ENABLED=true`
+
+- Lighthouse Keeper still runs on the device as the first line of defence.
+- The dashboard gains an optional **"Analyse with AI"** action on alerts.
+- If auto-escalation is added later, `review`-severity Lighthouse results can be sent to the LLM for a second opinion.
+- Only the specific text snippet that triggered the alert is sent to the LLM. Full chat logs, contact names, and browsing history are **never** sent.
+- The LLM can help reduce false positives and provide a short explanation for parents.
+
+## Why you might enable an LLM
 
 On-device detection is fast and private but can miss nuance. A lightweight LLM can:
 
@@ -10,11 +27,24 @@ On-device detection is fast and private but can miss nuance. A lightweight LLM c
 - Reduce false positives.
 - Provide a short explanation for the parent.
 
-## Privacy-first options
+## How to enable or disable the LLM
 
-### Option 1: Local Ollama (recommended)
+### Disable (default)
 
-Run a small open-source model on your own hardware. No API keys, no data leaves your network.
+```bash
+./scripts/setup.sh minimal
+```
+
+Or in `docker-compose.override.yml`:
+
+```yaml
+services:
+  server:
+    environment:
+      - LLM_ENABLED=false
+```
+
+### Enable with a local Ollama model (free, private)
 
 ```bash
 ./scripts/setup.sh full
@@ -22,9 +52,7 @@ Run a small open-source model on your own hardware. No API keys, no data leaves 
 
 Default model: `ollama/llama3.2` (~2 GB, runs on CPU).
 
-### Option 2: LiteLLM + external provider
-
-Use one proxy to switch between OpenAI, Anthropic, Groq, or another Ollama host.
+### Enable with LiteLLM + external provider
 
 ```bash
 cp docker-compose.override.yml.example docker-compose.override.yml
@@ -33,14 +61,6 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 ```
 
 Supported models are configured in `services/litellm/config.yaml`.
-
-### Option 3: No LLM
-
-Run the minimal stack. Risk detection uses keyword/slang matching on the device and server.
-
-```bash
-./scripts/setup.sh minimal
-```
 
 ## What gets sent to the LLM?
 
@@ -62,8 +82,6 @@ Response:
   "model": "ollama/llama3.2"
 }
 ```
-
-Full chat logs, contact names, and browsing history are never sent.
 
 ## API endpoints
 
@@ -90,7 +108,7 @@ Then test:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/llm/analyze \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: Bearer ***" \
   -H "Content-Type: application/json" \
   -d '{"text":"A stranger asked a 13-year-old to send photos and keep it secret."}'
 ```
@@ -108,8 +126,8 @@ We recommend starting with Ollama or Groq to keep costs low.
 If the LLM is unavailable or slow:
 
 1. The endpoint returns `503 Service Unavailable` or `502 Bad Gateway`.
-2. The dashboard can still show the raw alert.
-3. Future work: queue alerts for retry and surface a warning to parents.
+2. The dashboard still shows the raw alert from Lighthouse Keeper.
+3. Alerts are never lost thanks to the offline alert queue in the child app.
 
 ## Configuration reference
 
