@@ -1,5 +1,15 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+function buildUrl(path: string): string {
+  const base = API_URL.replace(/\/$/, "");
+  // If the base already ends with /api and the path starts with /api,
+  // strip the duplicate segment so /api + /api/v1/... becomes /api/v1/...
+  if (base.endsWith("/api") && path.startsWith("/api/")) {
+    return `${base}${path.slice(4)}`;
+  }
+  return `${base}${path}`;
+}
+
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("sproutshield_token");
@@ -15,7 +25,7 @@ async function fetchJson(path: string, options: RequestInit = {}) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const res = await fetch(buildUrl(path), { ...options, headers });
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
