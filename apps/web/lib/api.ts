@@ -113,6 +113,8 @@ export const api = {
       total: number;
     }>;
   },
+  acknowledgeAlert: (familyId: string, alertId: string) =>
+    fetchJson(`/api/v1/families/${familyId}/alerts/${alertId}/acknowledge`, { method: "PUT" }),
 
   // Usage
   getUsageSummary: (
@@ -242,6 +244,7 @@ export interface Alert {
   confidence: number | null;
   created_at: string;
   device_id: string;
+  acknowledged_at?: string | null;
 }
 
 export interface UsageEntry {

@@ -86,3 +86,27 @@ def list_alerts(
         ],
         "total": total,
     }
+
+
+@router.put("/{family_id}/alerts/{alert_id}/acknowledge")
+def acknowledge_alert(
+    family_id: str,
+    alert_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    family = get_family(db, family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    alert = db.query(Alert).filter(Alert.id == alert_id, Alert.family_id == family_id).first()
+    if not alert:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+
+    alert.acknowledged_at = datetime.now()
+    db.commit()
+    return {"id": alert.id, "acknowledged_at": alert.acknowledged_at.isoformat()}

@@ -1,24 +1,80 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
 import type { ColDef } from "ag-grid-community";
-import { api, Alert } from "@/lib/api";
-import { formatCategory } from "@/lib/format";
+import { CheckCircle, X, Ban } from "lucide-react";
+import { api, Alert, Family } from "@/lib/api";
+import { formatCategory, formatRelative } from "@/lib/format";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const SORTABLE_COLUMNS = ["created_at", "category", "severity", "confidence", "device_id"];
+const GROUP_MINUTES = 15;
+
+interface AlertGroup {
+  id: string;
+  category: string;
+  severity: string;
+  summary: string;
+  confidence: number | null;
+  deviceId: string;
+  firstAt: string;
+  lastAt: string;
+  count: number;
+  alerts: Alert[];
+}
 
 function formatConfidence(value: number | null): string {
   if (value == null) return "—";
   return `${Math.round(value * 100)}%`;
 }
 
+function groupAlerts(alerts: Alert[]): AlertGroup[] {
+  if (alerts.length === 0) return [];
+  const sorted = [...alerts].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  const groups: AlertGroup[] = [];
+  let current: AlertGroup | null = null;
+
+  for (const alert of sorted) {
+    const alertTime = new Date(alert.created_at).getTime();
+    if (
+      !current ||
+      current.category !== alert.category ||
+      current.deviceId !== alert.device_id ||
+      current.summary !== alert.summary ||
+      alertTime - new Date(current.lastAt).getTime() > GROUP_MINUTES * 60 * 1000
+    ) {
+      current = {
+        id: alert.id,
+        category: alert.category,
+        severity: alert.severity,
+        summary: alert.summary,
+        confidence: alert.confidence,
+        deviceId: alert.device_id,
+        firstAt: alert.created_at,
+        lastAt: alert.created_at,
+        count: 1,
+        alerts: [alert],
+      };
+      groups.push(current);
+    } else {
+      current.alerts.push(alert);
+      current.lastAt = alert.created_at;
+      current.count += 1;
+    }
+  }
+
+  return groups.reverse();
+}
+
 export default function AlertsPage() {
+  const router = useRouter();
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [family, setFamily] = useState<Family | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,10 +89,19 @@ export default function AlertsPage() {
   const [sortBy, setSortBy] = useState("created_at");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
+  const [selectedGroup, setSelectedGroup] = useState<AlertGroup | null>(null);
+  const [acknowledging, setAcknowledging] = useState(false);
+
   const familyId = useMemo(() => {
     if (typeof window === "undefined") return null;
     return localStorage.getItem("sproutshield_family_id");
   }, []);
+
+  const deviceNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    family?.devices.forEach((d) => (map[d.id] = d.name));
+    return map;
+  }, [family]);
 
   const hasFilters = q || confidenceMin || confidenceMax || fromDate || toDate;
 
@@ -49,19 +114,23 @@ export default function AlertsPage() {
       setLoading(true);
       setError("");
       try {
-        const result = await api.listAlerts(familyId, {
-          skip: page * pageSize,
-          limit: pageSize,
-          q: q || undefined,
-          confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
-          confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
-          from_date: fromDate || undefined,
-          to_date: toDate ? `${toDate}T23:59:59Z` : undefined,
-          sort_by: sortBy,
-          sort_order: sortOrder,
-        });
+        const [result, fam] = await Promise.all([
+          api.listAlerts(familyId, {
+            skip: page * pageSize,
+            limit: pageSize,
+            q: q || undefined,
+            confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
+            confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
+            from_date: fromDate || undefined,
+            to_date: toDate ? `${toDate}T23:59:59Z` : undefined,
+            sort_by: sortBy,
+            sort_order: sortOrder,
+          }),
+          api.getFamily(familyId),
+        ]);
         setAlerts(result.items);
         setTotal(result.total);
+        setFamily(fam);
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -71,13 +140,52 @@ export default function AlertsPage() {
     load();
   }, [familyId, page, pageSize, q, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
 
-  const columnDefs = useMemo<ColDef<Alert>[]>(
+  const groupedAlerts = useMemo(() => groupAlerts(alerts), [alerts]);
+
+  function formatGroupTime(group: AlertGroup): string {
+    if (group.count === 1) return new Date(group.firstAt).toLocaleString();
+    const first = new Date(group.firstAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const last = new Date(group.lastAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return `${new Date(group.firstAt).toLocaleDateString()} ${first}–${last}`;
+  }
+
+  async function acknowledgeGroup(group: AlertGroup) {
+    if (!familyId) return;
+    setAcknowledging(true);
+    try {
+      await Promise.all(group.alerts.map((a) => api.acknowledgeAlert(familyId, a.id)));
+      const result = await api.listAlerts(familyId, {
+        skip: page * pageSize,
+        limit: pageSize,
+        q: q || undefined,
+        confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
+        confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate ? `${toDate}T23:59:59Z` : undefined,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+      });
+      setAlerts(result.items);
+      setTotal(result.total);
+      setSelectedGroup(null);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setAcknowledging(false);
+    }
+  }
+
+  function blockAppFromAlert(group: AlertGroup) {
+    router.push(`/dashboard/devices/${group.deviceId}/policy`);
+  }
+
+  const columnDefs = useMemo<ColDef<AlertGroup>[]>(
     () => [
       {
         headerName: "Time",
-        field: "created_at",
-        valueFormatter: (p: any) => new Date(p.value).toLocaleString(),
-        width: 180,
+        field: "firstAt",
+        valueFormatter: (p: any) => formatGroupTime(p.data),
+        width: 200,
       },
       {
         headerName: "Category",
@@ -111,12 +219,18 @@ export default function AlertsPage() {
       { headerName: "Summary", field: "summary", flex: 1 },
       {
         headerName: "Device",
-        field: "device_id",
-        width: 110,
-        valueFormatter: (p: any) => (p.value as string).slice(0, 8),
+        field: "deviceId",
+        width: 140,
+        valueFormatter: (p: any) => deviceNameMap[p.value] || p.value.slice(0, 8),
+      },
+      {
+        headerName: "Occurrences",
+        field: "count",
+        width: 120,
+        valueFormatter: (p: any) => (p.value > 1 ? `${p.value} times` : "Once"),
       },
     ],
-    []
+    [deviceNameMap]
   );
 
   const handleSortChanged = (event: any) => {
@@ -226,17 +340,17 @@ export default function AlertsPage() {
       <div className="card ag-theme-alpine">
         {loading && alerts.length === 0 ? (
           <p>Loading…</p>
-        ) : alerts.length === 0 ? (
+        ) : groupedAlerts.length === 0 ? (
           <p>{hasFilters ? "No alerts match the current filters." : "No alerts yet."}</p>
         ) : (
           <AgGridReact
-            rowData={alerts}
+            rowData={groupedAlerts}
             columnDefs={columnDefs}
             defaultColDef={{ sortable: true, filter: false, resizable: true }}
             pagination={false}
             rowSelection="single"
             domLayout="autoHeight"
-            onSortChanged={handleSortChanged}
+            onRowClicked={(event) => setSelectedGroup(event.data as AlertGroup)}
           />
         )}
       </div>
@@ -264,6 +378,108 @@ export default function AlertsPage() {
           </select>
         </div>
       </div>
+
+      {selectedGroup && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0,0,0,0.4)",
+            display: "flex",
+            justifyContent: "flex-end",
+            zIndex: 50,
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedGroup(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="card"
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              height: "100%",
+              borderRadius: 0,
+              overflowY: "auto",
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1rem" }}>
+              <div>
+                <h2 style={{ margin: 0 }}>Alert details</h2>
+                <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.85rem" }}>
+                  {formatGroupTime(selectedGroup)}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedGroup(null)}
+                aria-label="Close"
+                className="secondary"
+                style={{ padding: "0.25rem 0.5rem" }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ marginBottom: "1rem" }}>
+              <span
+                className="badge"
+                style={{
+                  background:
+                    selectedGroup.severity === "high"
+                      ? "#fee2e2"
+                      : selectedGroup.severity === "medium"
+                      ? "#fef3c7"
+                      : "#dcfce7",
+                  color:
+                    selectedGroup.severity === "high"
+                      ? "#991b1b"
+                      : selectedGroup.severity === "medium"
+                      ? "#92400e"
+                      : "#166534",
+                }}
+              >
+                {selectedGroup.severity.toUpperCase()}
+              </span>
+              <span style={{ marginLeft: "0.5rem", fontWeight: 600 }}>{formatCategory(selectedGroup.category)}</span>
+            </div>
+
+            <p style={{ fontSize: "1rem", marginBottom: "1rem" }}>{selectedGroup.summary}</p>
+
+            <div style={{ color: "var(--muted)", fontSize: "0.9rem", marginBottom: "1rem" }}>
+              <div>Device: {deviceNameMap[selectedGroup.deviceId] || selectedGroup.deviceId.slice(0, 8)}</div>
+              <div>Confidence: {formatConfidence(selectedGroup.confidence)}</div>
+              <div>Occurrences: {selectedGroup.count}</div>
+            </div>
+
+            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
+              <button onClick={() => acknowledgeGroup(selectedGroup)} disabled={acknowledging}>
+                <CheckCircle size={16} />
+                {acknowledging ? "Saving…" : "Mark reviewed"}
+              </button>
+              <button className="secondary" onClick={() => blockAppFromAlert(selectedGroup)}>
+                <Ban size={16} />
+                Block app
+              </button>
+            </div>
+
+            <h3 style={{ fontSize: "0.9rem", color: "var(--muted)", marginTop: "1rem" }}>Individual alerts</h3>
+            <ul className="list" style={{ flex: 1 }}>
+              {selectedGroup.alerts.map((alert) => (
+                <li key={alert.id} style={{ display: "block", padding: "0.5rem 0" }}>
+                  <div style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
+                    {new Date(alert.created_at).toLocaleString()}
+                  </div>
+                  <div style={{ fontSize: "0.9rem" }}>{alert.summary}</div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

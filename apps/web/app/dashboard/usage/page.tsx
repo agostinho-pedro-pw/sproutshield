@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
 import type { ColDef } from "ag-grid-community";
 import {
@@ -14,14 +15,45 @@ import {
   BarChart,
   Bar,
 } from "recharts";
-import { api, Family, UsageAppAggregate, UsageSummary } from "@/lib/api";
+import { Shield, Eye, EyeOff, Ban } from "lucide-react";
+import { api, Family, PolicyRule, UsageAppAggregate, UsageSummary } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
+import { getAppDisplayName, isLikelySystemProcess } from "@/lib/apps";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const SORTABLE_COLUMNS = ["process_name", "total_seconds", "sessions"];
+
+function formatTooltipMinutes(value: number): string {
+  if (value < 1) return `${Math.round(value * 60)}s`;
+  return `${value.toFixed(1)} min`;
+}
+
+interface BlockButtonParams {
+  processName: string;
+  deviceId: string;
+  blocking: string | null;
+  blockApp: (name: string) => void;
+}
+
+function BlockButton(props: { params: BlockButtonParams }) {
+  const { processName, deviceId, blocking, blockApp } = props.params;
+  const disabled = deviceId === "all" || blocking === processName;
+  return (
+    <button
+      className="secondary"
+      style={{ padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
+      disabled={disabled}
+      onClick={() => blockApp(processName)}
+      title={deviceId === "all" ? "Select a device to block" : `Block ${getAppDisplayName(processName)}`}
+    >
+      <Ban size={12} />
+      {blocking === processName ? "…" : "Block"}
+    </button>
+  );
+}
 
 type Range = "today" | "yesterday" | "week" | "month";
 type Tab = "overview" | "details";
@@ -42,18 +74,20 @@ function rangeDates(range: Range) {
 }
 
 export default function UsagePage() {
+  const router = useRouter();
   const [family, setFamily] = useState<Family | null>(null);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [entries, setEntries] = useState<UsageAppAggregate[]>([]);
   const [totalEntries, setTotalEntries] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [blocking, setBlocking] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [showSystem, setShowSystem] = useState(false);
 
   const [range, setRange] = useState<Range>("today");
   const [deviceId, setDeviceId] = useState<string>("all");
 
-  // Details grid state
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [q, setQ] = useState("");
@@ -122,9 +156,46 @@ export default function UsagePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceId, from, to]);
 
+  async function blockApp(processName: string) {
+    if (deviceId === "all" || !family) return;
+    const device = family.devices.find((d) => d.id === deviceId);
+    if (!device) return;
+    if (!confirm(`Block "${getAppDisplayName(processName)}" on ${device.name}?`)) return;
+    setBlocking(processName);
+    try {
+      const policy = await api.getDevicePolicy(deviceId);
+      const existing = (policy.rules || []).some(
+        (r: PolicyRule) => r.type === "app" && r.action === "block" && r.target === processName
+      );
+      if (existing) {
+        router.push(`/dashboard/devices/${deviceId}/policy`);
+        return;
+      }
+      await api.updateDevicePolicy(deviceId, {
+        ...policy,
+        rules: [...(policy.rules || []), { type: "app", action: "block", target: processName, details: {} }],
+      });
+      router.push(`/dashboard/devices/${deviceId}/policy`);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBlocking(null);
+    }
+  }
+
+  const filteredEntries = useMemo(() => {
+    if (showSystem) return entries;
+    return entries.filter((e) => !isLikelySystemProcess(e.process_name));
+  }, [entries, showSystem]);
+
   const columnDefs = useMemo<ColDef<UsageAppAggregate>[]>(
     () => [
-      { headerName: "App", field: "process_name", flex: 1 },
+      {
+        headerName: "App",
+        field: "process_name",
+        flex: 1,
+        valueFormatter: (p: any) => getAppDisplayName(p.value),
+      },
       {
         headerName: "Total time",
         field: "total_seconds",
@@ -132,8 +203,22 @@ export default function UsagePage() {
         valueFormatter: (p: any) => formatDuration(p.value),
       },
       { headerName: "Sessions", field: "sessions", width: 120 },
+      ...(deviceId === "all"
+        ? [] as ColDef<UsageAppAggregate>[]
+        : []),
+      {
+        headerName: "Actions",
+        width: 110,
+        cellRenderer: BlockButton,
+        cellRendererParams: (params: any) => ({
+          processName: params.data.process_name,
+          deviceId,
+          blocking,
+          blockApp,
+        }),
+      },
     ],
-    []
+    [deviceId, blocking]
   );
 
   const handleSortChanged = (event: any) => {
@@ -145,7 +230,7 @@ export default function UsagePage() {
         setSortOrder(sort === "asc" ? "asc" : "desc");
       }
     } else {
-      setSortBy("started_at");
+      setSortBy("total_seconds");
       setSortOrder("desc");
     }
     setPage(0);
@@ -156,16 +241,17 @@ export default function UsagePage() {
   const topAppData = useMemo(
     () =>
       (summary?.top_apps || [])
-        .map((a) => ({ name: a.process_name, minutes: Math.round(a.total_seconds / 60) }))
-        .reverse(),
-    [summary]
+        .filter((a) => showSystem || !isLikelySystemProcess(a.process_name))
+        .slice(0, 8)
+        .map((a) => ({ name: getAppDisplayName(a.process_name), minutes: a.total_seconds / 60 })),
+    [summary, showSystem]
   );
 
   const dailyData = useMemo(
     () =>
       (summary?.daily_totals || []).map((d) => ({
         date: new Date(d.date).toLocaleDateString(undefined, { weekday: "short" }),
-        minutes: Math.round(d.total_seconds / 60),
+        minutes: d.total_seconds / 60,
       })),
     [summary]
   );
@@ -174,10 +260,12 @@ export default function UsagePage() {
     () =>
       (summary?.device_totals || []).map((d) => ({
         name: d.device_name,
-        minutes: Math.round(d.total_seconds / 60),
+        minutes: d.total_seconds / 60,
       })),
     [summary]
   );
+
+  const systemCount = useMemo(() => entries.filter((e) => isLikelySystemProcess(e.process_name)).length, [entries]);
 
   return (
     <div className="container">
@@ -215,7 +303,16 @@ export default function UsagePage() {
               <option value="month">Last 30 days</option>
             </select>
           </label>
-          <div style={{ marginLeft: "auto", display: "flex", gap: "0.5rem" }}>
+          <button
+            type="button"
+            className={showSystem ? "secondary" : "button"}
+            onClick={() => setShowSystem((s) => !s)}
+            style={{ marginLeft: "auto" }}
+          >
+            {showSystem ? <Eye size={16} /> : <EyeOff size={16} />}
+            {showSystem ? "Hide system processes" : `Show system processes (${systemCount})`}
+          </button>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
             <button
               onClick={() => setActiveTab("overview")}
               style={{
@@ -265,7 +362,7 @@ export default function UsagePage() {
             <div>
               <div style={{ color: "var(--muted)" }}>Top app</div>
               <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                {summary?.top_apps[0]?.process_name || "—"}
+                {summary?.top_apps[0] ? getAppDisplayName(summary.top_apps[0].process_name) : "—"}
               </div>
               <div style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
                 {formatDuration(summary?.top_apps[0]?.total_seconds || 0)}
@@ -296,10 +393,10 @@ export default function UsagePage() {
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="date" stroke="var(--muted)" />
-                    <YAxis stroke="var(--muted)" />
+                    <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
                     <Tooltip
                       contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                      formatter={((value: number) => [`${value} min`, "Active time"]) as any}
+                      formatter={((value: number) => [formatTooltipMinutes(value), "Active time"]) as any}
                     />
                     <Area type="monotone" dataKey="minutes" stroke="var(--accent)" fillOpacity={1} fill="url(#colorMinutes)" />
                   </AreaChart>
@@ -313,11 +410,11 @@ export default function UsagePage() {
                 <ResponsiveContainer>
                   <BarChart data={topAppData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis type="number" stroke="var(--muted)" />
-                    <YAxis dataKey="name" type="category" width={120} stroke="var(--muted)" />
+                    <XAxis type="number" stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
+                    <YAxis dataKey="name" type="category" width={140} stroke="var(--muted)" />
                     <Tooltip
                       contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                      formatter={((value: number) => [`${value} min`, "Time"]) as any}
+                      formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
                     />
                     <Bar dataKey="minutes" fill="var(--accent)" radius={[0, 4, 4, 0]} />
                   </BarChart>
@@ -332,10 +429,10 @@ export default function UsagePage() {
                   <BarChart data={deviceData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="name" stroke="var(--muted)" />
-                    <YAxis stroke="var(--muted)" />
+                    <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
                     <Tooltip
                       contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                      formatter={((value: number) => [`${value} min`, "Time"]) as any}
+                      formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
                     />
                     <Bar dataKey="minutes" fill="var(--accent)" radius={[4, 4, 0, 0]} />
                   </BarChart>
@@ -360,11 +457,11 @@ export default function UsagePage() {
           </div>
 
           <div className="card ag-theme-alpine">
-            {entries.length === 0 ? (
+            {filteredEntries.length === 0 ? (
               <p>No usage records match the current filters.</p>
             ) : (
               <AgGridReact
-                rowData={entries}
+                rowData={filteredEntries}
                 columnDefs={columnDefs}
                 defaultColDef={{ sortable: true, filter: false, resizable: true }}
                 pagination={false}
