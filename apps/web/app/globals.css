@@ -57,18 +57,22 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button.secondary {
+button.secondary,
+.button.secondary {
   background: white;
   color: var(--text);
   border: 1px solid var(--border);
 }
 
-button.secondary:hover {
+button.secondary:hover,
+.button.secondary:hover {
   background: var(--bg);
 }
 
-button.danger {
+button.danger,
+.button.danger {
   background: var(--danger);
+  color: white;
 }
 
 input,

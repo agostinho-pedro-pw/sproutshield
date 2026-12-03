@@ -25,7 +25,7 @@ function useAlertCount() {
       const familyId = localStorage.getItem("sproutshield_family_id");
       if (!familyId) return;
       try {
-        const result = await api.listAlerts(familyId, { limit: 1 });
+        const result = await api.listAlerts(familyId, { limit: 1, unacknowledged_only: true });
         if (!cancelled) setCount(result.total);
       } catch {
         if (!cancelled) setCount(0);
@@ -33,9 +33,11 @@ function useAlertCount() {
     }
     fetchCount();
     const id = setInterval(fetchCount, 30000);
+    window.addEventListener("sproutshield:alerts-updated", fetchCount);
     return () => {
       cancelled = true;
       clearInterval(id);
+      window.removeEventListener("sproutshield:alerts-updated", fetchCount);
     };
   }, []);
 
@@ -64,6 +66,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   function logout() {
     localStorage.removeItem("sproutshield_token");
+    localStorage.removeItem("sproutshield_family_id");
     router.replace("/login");
   }
 

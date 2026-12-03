@@ -94,3 +94,45 @@ def test_ingest_alert_accepts_device_token(client):
 def test_list_alerts_requires_parent_auth(client):
     response = client.get("/api/v1/families/some-id/alerts")
     assert response.status_code == 401
+
+
+def test_list_alerts_unacknowledged_only_filter(client):
+    parent_headers = _auth_header(client)
+    family_id = _create_family(client, parent_headers)
+    pair = _pair_device(client, parent_headers, family_id)
+    device_id = pair["device_id"]
+    device_headers = {"Authorization": f"Bearer {pair['access_token']}"}
+
+    alert_res = client.post(
+        f"/api/v1/devices/{device_id}/alerts",
+        json={"category": "bullying", "severity": "high", "summary": "Test alert"},
+        headers=device_headers,
+    )
+    assert alert_res.status_code == 201
+    alert_id = alert_res.json()["id"]
+
+    before = client.get(
+        f"/api/v1/families/{family_id}/alerts?unacknowledged_only=true",
+        headers=parent_headers,
+    ).json()
+    assert before["total"] == 1
+    assert before["items"][0]["acknowledged_at"] is None
+
+    ack = client.put(
+        f"/api/v1/families/{family_id}/alerts/{alert_id}/acknowledge",
+        headers=parent_headers,
+    )
+    assert ack.status_code == 200
+
+    after_unack = client.get(
+        f"/api/v1/families/{family_id}/alerts?unacknowledged_only=true",
+        headers=parent_headers,
+    ).json()
+    assert after_unack["total"] == 0
+
+    after_all = client.get(
+        f"/api/v1/families/{family_id}/alerts",
+        headers=parent_headers,
+    ).json()
+    assert after_all["total"] == 1
+    assert after_all["items"][0]["acknowledged_at"] is not None

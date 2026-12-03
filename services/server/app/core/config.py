@@ -12,6 +12,15 @@ class Settings(BaseSettings):
     llm_model: str = "ollama/llama3.2"
     llm_api_key: str = "sk-sproutshield-local"
 
+    # Server-side IP geolocation fallback (for Windows/desktop devices without GPS)
+    ip_geo_enabled: bool = True
+    ip_geo_min_interval_seconds: int = 1800  # 30 minutes per device
+    ip_geo_cache_ttl_seconds: int = 3600  # 1 hour per IP / public IP echo
+    ip_geo_mmdb_path: str = ""
+    ip_geo_external_lookup_enabled: bool = True
+    ip_geo_public_ip_echo_url: str = "https://api.ipify.org"
+    ip_geo_trust_proxy_headers: bool = True
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

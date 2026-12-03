@@ -98,6 +98,7 @@ export const api = {
       sort_by?: string;
       sort_order?: "asc" | "desc";
       q?: string;
+      unacknowledged_only?: boolean;
     }
   ) => {
     const query = new URLSearchParams();

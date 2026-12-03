@@ -48,7 +48,7 @@ Source: ".\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 Source: "..\..\..\..\keeper\*"; DestDir: "{app}\keeper"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\SproutShield Child Tray"; Filename: "{app}\SproutShield.ChildWindows.Tray.exe"
+Name: "{group}\SproutShield Child Setup"; Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Parameters: "--setup"
 Name: "{group}\Uninstall SproutShield Child Agent"; Filename: "{uninstallexe}"
 
 [Registry]

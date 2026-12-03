@@ -28,6 +28,7 @@ def list_alerts(
     sort_by: str = Query("created_at", pattern="^(created_at|category|severity|confidence|device_id)$"),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     q: str | None = None,
+    unacknowledged_only: bool = False,
 ):
     family = get_family(db, family_id)
     if not family:
@@ -63,6 +64,8 @@ def list_alerts(
         query = query.filter(Alert.created_at >= from_date)
     if to_date:
         query = query.filter(Alert.created_at <= to_date)
+    if unacknowledged_only:
+        query = query.filter(Alert.acknowledged_at.is_(None))
 
     total = query.with_entities(func.count(Alert.id)).scalar()
 
@@ -80,6 +83,7 @@ def list_alerts(
                 "summary": a.summary,
                 "confidence": a.confidence,
                 "created_at": a.created_at.isoformat() if a.created_at else None,
+                "acknowledged_at": a.acknowledged_at.isoformat() if a.acknowledged_at else None,
                 "device_id": a.device_id,
             }
             for a in alerts

@@ -33,6 +33,9 @@ def db_session():
 @pytest.fixture(scope="function")
 def client(db_session):
     from app.api import deps
+    from app.core.geoip import geoip_service
+
+    geoip_service.reset()
 
     def override_get_db():
         try:
@@ -44,3 +47,4 @@ def client(db_session):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    geoip_service.reset()

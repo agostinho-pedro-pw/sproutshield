@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
-import type { ColDef } from "ag-grid-community";
+import type { ColDef, SortChangedEvent } from "ag-grid-community";
 import { CheckCircle, X, Ban } from "lucide-react";
 import { api, Alert, Family } from "@/lib/api";
 import { formatCategory, formatRelative } from "@/lib/format";
@@ -82,6 +82,8 @@ export default function AlertsPage() {
   const [pageSize, setPageSize] = useState(25);
 
   const [q, setQ] = useState("");
+  const [severity, setSeverity] = useState<string>("all");
+  const [deviceFilter, setDeviceFilter] = useState<string>("all");
   const [confidenceMin, setConfidenceMin] = useState("");
   const [confidenceMax, setConfidenceMax] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -91,10 +93,35 @@ export default function AlertsPage() {
 
   const [selectedGroup, setSelectedGroup] = useState<AlertGroup | null>(null);
   const [acknowledging, setAcknowledging] = useState(false);
+  const [familyId, setFamilyId] = useState<string | null>(null);
 
-  const familyId = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("sproutshield_family_id");
+  useEffect(() => {
+    let cancelled = false;
+    async function resolveFamily() {
+      try {
+        let id = localStorage.getItem("sproutshield_family_id");
+        if (!id) {
+          const families: Family[] = await api.listFamilies();
+          if (families.length > 0) {
+            id = families[0].id;
+            localStorage.setItem("sproutshield_family_id", id);
+          }
+        }
+        if (!cancelled) {
+          setFamilyId(id);
+          if (!id) setLoading(false);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err.message);
+          setLoading(false);
+        }
+      }
+    }
+    resolveFamily();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const deviceNameMap = useMemo(() => {
@@ -103,7 +130,7 @@ export default function AlertsPage() {
     return map;
   }, [family]);
 
-  const hasFilters = q || confidenceMin || confidenceMax || fromDate || toDate;
+  const hasFilters = q || severity !== "all" || deviceFilter !== "all" || confidenceMin || confidenceMax || fromDate || toDate;
 
   useEffect(() => {
     async function load() {
@@ -119,6 +146,8 @@ export default function AlertsPage() {
             skip: page * pageSize,
             limit: pageSize,
             q: q || undefined,
+            severity: severity === "all" ? undefined : severity,
+            device_id: deviceFilter === "all" ? undefined : deviceFilter,
             confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
             confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
             from_date: fromDate || undefined,
@@ -138,7 +167,7 @@ export default function AlertsPage() {
       }
     }
     load();
-  }, [familyId, page, pageSize, q, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
+  }, [familyId, page, pageSize, q, severity, deviceFilter, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
 
   const groupedAlerts = useMemo(() => groupAlerts(alerts), [alerts]);
 
@@ -168,6 +197,7 @@ export default function AlertsPage() {
       setAlerts(result.items);
       setTotal(result.total);
       setSelectedGroup(null);
+      window.dispatchEvent(new Event("sproutshield:alerts-updated"));
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -233,13 +263,18 @@ export default function AlertsPage() {
     [deviceNameMap]
   );
 
-  const handleSortChanged = (event: any) => {
-    const model = event.api.getSortModel ? event.api.getSortModel() : [];
-    if (model && model.length > 0) {
-      const { colId, sort } = model[0];
-      if (SORTABLE_COLUMNS.includes(colId)) {
-        setSortBy(colId);
-        setSortOrder(sort === "asc" ? "asc" : "desc");
+  const handleSortChanged = (event: SortChangedEvent<AlertGroup>) => {
+    const sorted = event.api.getColumnState().find((c) => c.sort != null);
+    if (sorted) {
+      const apiField =
+        sorted.colId === "firstAt"
+          ? "created_at"
+          : sorted.colId === "deviceId"
+          ? "device_id"
+          : sorted.colId;
+      if (SORTABLE_COLUMNS.includes(apiField)) {
+        setSortBy(apiField);
+        setSortOrder(sorted.sort === "asc" ? "asc" : "desc");
       }
     } else {
       setSortBy("created_at");
@@ -252,6 +287,8 @@ export default function AlertsPage() {
 
   function clearFilters() {
     setQ("");
+    setSeverity("all");
+    setDeviceFilter("all");
     setConfidenceMin("");
     setConfidenceMax("");
     setFromDate("");
@@ -261,11 +298,48 @@ export default function AlertsPage() {
 
   return (
     <div className="container">
-      <h1>Alerts</h1>
+      <div style={{ marginBottom: "1rem" }}>
+        <h1 style={{ margin: 0 }}>Alerts</h1>
+        <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
+          Click any alert to inspect details, acknowledge it, or adjust device rules.
+        </p>
+      </div>
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
       <div className="card" style={{ marginBottom: "1rem" }}>
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginBottom: "0.75rem" }}>
+          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Severity filter">
+            {[
+              { value: "all", label: "All severities" },
+              { value: "high", label: "High" },
+              { value: "medium", label: "Medium" },
+              { value: "low", label: "Low" },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={severity === opt.value ? "button" : "secondary"}
+                style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                onClick={() => { setSeverity(opt.value); setPage(0); }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Filter alerts by device"
+            value={deviceFilter}
+            onChange={(e) => { setDeviceFilter(e.target.value); setPage(0); }}
+            className="input"
+            style={{ width: "auto", minWidth: 160 }}
+          >
+            <option value="all">All devices</option>
+            {family?.devices.map((d) => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
+          </select>
+        </div>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
           <div style={{ flex: "1 1 220px", minWidth: 180 }}>
             <label htmlFor="alert-search" style={{ fontSize: "0.8rem" }}>Search</label>
@@ -348,8 +422,9 @@ export default function AlertsPage() {
             columnDefs={columnDefs}
             defaultColDef={{ sortable: true, filter: false, resizable: true }}
             pagination={false}
-            rowSelection="single"
+            rowSelection={{ mode: "singleRow", checkboxes: false }}
             domLayout="autoHeight"
+            onSortChanged={handleSortChanged}
             onRowClicked={(event) => setSelectedGroup(event.data as AlertGroup)}
           />
         )}

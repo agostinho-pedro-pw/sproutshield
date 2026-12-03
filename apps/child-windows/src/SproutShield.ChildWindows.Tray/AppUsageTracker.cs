@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.Models;
 using SproutShield.ChildWindows.Core.Security;
@@ -27,6 +28,7 @@ public sealed class AppUsageTracker : IDisposable
     private DateTime _currentSessionStart;
     private int _currentSessionDurationSeconds;
     private DateTime _lastSample;
+    private volatile bool _isPaused;
 
     public AppUsageTracker(
         ISproutShieldApiClient apiClient,
@@ -48,6 +50,9 @@ public sealed class AppUsageTracker : IDisposable
             DispatcherPriority.Background,
             async (_, _) => await FlushAsync(),
             Dispatcher.CurrentDispatcher);
+
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     public void Start()
@@ -59,8 +64,65 @@ public sealed class AppUsageTracker : IDisposable
         _currentSessionDurationSeconds = 0;
     }
 
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        switch (e.Reason)
+        {
+            case SessionSwitchReason.SessionLock:
+            case SessionSwitchReason.ConsoleDisconnect:
+            case SessionSwitchReason.RemoteDisconnect:
+                PauseTracking();
+                break;
+            case SessionSwitchReason.SessionUnlock:
+            case SessionSwitchReason.ConsoleConnect:
+            case SessionSwitchReason.RemoteConnect:
+                ResumeTracking();
+                break;
+        }
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend)
+            PauseTracking();
+        else if (e.Mode == PowerModes.Resume)
+            ResumeTracking();
+    }
+
+    private void PauseTracking()
+    {
+        _isPaused = true;
+        if (!string.IsNullOrWhiteSpace(_currentProcessName) && _currentSessionDurationSeconds > 0)
+        {
+            lock (_pending)
+            {
+                _pending.Add(new AppUsageEntry
+                {
+                    ProcessName = _currentProcessName,
+                    WindowTitle = _currentWindowTitle,
+                    StartedAt = _currentSessionStart,
+                    DurationSeconds = _currentSessionDurationSeconds,
+                });
+            }
+        }
+        _currentProcessName = string.Empty;
+        _currentWindowTitle = null;
+        _currentSessionDurationSeconds = 0;
+    }
+
+    private void ResumeTracking()
+    {
+        _lastSample = DateTime.UtcNow;
+        _currentSessionStart = _lastSample;
+        _currentSessionDurationSeconds = 0;
+        _isPaused = false;
+    }
+
     private void OnSample()
     {
+        if (_isPaused)
+            return;
+
         try
         {
             var now = DateTime.UtcNow;
@@ -205,5 +267,7 @@ public sealed class AppUsageTracker : IDisposable
     {
         _sampleTimer.Stop();
         _flushTimer.Stop();
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
     }
 }

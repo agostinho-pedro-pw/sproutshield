@@ -1,11 +1,13 @@
 import secrets
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_device, get_current_user, get_db
+from app.core.config import settings
+from app.core.geoip import geoip_service
 from app.core.security import create_access_token, get_password_hash
 from app.crud import get_family, update_device_child
 from app.db.models import Device, User, utc_now
@@ -139,6 +141,7 @@ def get_location(device_id: str, device: Device = Depends(get_current_device)):
 def update_location(
     device_id: str,
     payload: LocationUpdate,
+    request: Request,
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db),
 ):
@@ -146,10 +149,23 @@ def update_location(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     from app.db.models import Location
 
+    if payload.latitude == 0.0 and payload.longitude == 0.0:
+        if not geoip_service.should_lookup_for_device(device.id):
+            return {"received": True, "source": "throttled"}
+
+        ip_loc = geoip_service.resolve_for_request(request, device.id)
+        if ip_loc is None:
+            return {"received": True, "source": "none"}
+
+        location = Location(device_id=device.id, latitude=ip_loc.latitude, longitude=ip_loc.longitude)
+        db.add(location)
+        db.commit()
+        return {"received": True, "source": ip_loc.source}
+
     location = Location(device_id=device.id, latitude=payload.latitude, longitude=payload.longitude)
     db.add(location)
     db.commit()
-    return {"received": True}
+    return {"received": True, "source": "device"}
 
 
 @router.get("/{device_id}/policy", response_model=Policy)
@@ -282,10 +298,29 @@ def ingest_alert(
 
 
 @router.post("/{device_id}/check-in")
-def check_in(device_id: str, device: Device = Depends(get_current_device), db: Session = Depends(get_db)):
+def check_in(
+    device_id: str,
+    request: Request,
+    device: Device = Depends(get_current_device),
+    db: Session = Depends(get_db),
+):
     if device.id != device_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
-    device.last_check_in = utc_now()
+    now = utc_now()
+    device.last_check_in = now
+
+    latest = device.locations[-1] if device.locations else None
+    has_recent_location = (
+        latest is not None
+        and (now - latest.timestamp).total_seconds() < settings.ip_geo_min_interval_seconds
+    )
+    if not has_recent_location and geoip_service.should_lookup_for_device(device.id):
+        ip_loc = geoip_service.resolve_for_request(request, device.id)
+        if ip_loc is not None:
+            from app.db.models import Location
+
+            db.add(Location(device_id=device.id, latitude=ip_loc.latitude, longitude=ip_loc.longitude))
+
     db.commit()
     return {"received": True}
 

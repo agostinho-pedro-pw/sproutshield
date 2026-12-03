@@ -13,8 +13,8 @@ import {
   Bell,
   MapPin,
 } from "lucide-react";
-import { api, Family, UsageSummary } from "@/lib/api";
-import { formatDuration, formatRelative, formatPlatform } from "@/lib/format";
+import { api, Alert, Family } from "@/lib/api";
+import { formatCategory, formatDuration, formatRelative, formatPlatform } from "@/lib/format";
 
 interface DashboardStats {
   screenTimeToday: number;
@@ -39,7 +39,7 @@ function isOnline(lastCheckIn?: string) {
 
 export default function DashboardPage() {
   const [family, setFamily] = useState<Family | null>(null);
-  const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
+  const [recentAlerts, setRecentAlerts] = useState<Alert[]>([]);
   const [stats, setStats] = useState<DashboardStats>({
     screenTimeToday: 0,
     totalAlerts: 0,
@@ -78,10 +78,10 @@ export default function DashboardPage() {
               from_date: todayRange.from,
               to_date: todayRange.to,
             }),
-            api.listAlerts(familyId, { limit: 1 }),
+            api.listAlerts(familyId, { limit: 3, sort_by: "created_at", sort_order: "desc" }),
             api.listAlerts(familyId, { severity: "high", limit: 1 }),
           ]);
-          setUsageSummary(usage);
+          setRecentAlerts(allAlerts.items || []);
           setStats({
             screenTimeToday: usage.total_seconds,
             totalAlerts: allAlerts.total,
@@ -106,13 +106,28 @@ export default function DashboardPage() {
     }));
   }, [family]);
 
+  const deviceNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    family?.devices.forEach((d) => (map[d.id] = d.name));
+    return map;
+  }, [family]);
+
   if (loading) {
     return <div className="container">Loading…</div>;
   }
 
   return (
     <div className="container">
-      <h1>Dashboard</h1>
+      <div style={{ marginBottom: "1rem" }}>
+        <h1 style={{ margin: 0 }}>Dashboard</h1>
+        {family && (
+          <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
+            {stats.highSeverityAlerts > 0
+              ? `${stats.highSeverityAlerts} high-severity alert${stats.highSeverityAlerts === 1 ? "" : "s"} to review for ${family.name}.`
+              : `Everything looks calm for ${family.name} today.`}
+          </p>
+        )}
+      </div>
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
@@ -133,7 +148,7 @@ export default function DashboardPage() {
               marginBottom: "1.5rem",
             }}
           >
-            <div className="card">
+            <Link href="/dashboard/usage" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <Clock size={20} style={{ color: "var(--primary)" }} />
                 <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Screen time today</div>
@@ -141,25 +156,25 @@ export default function DashboardPage() {
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>
                 {formatDuration(stats.screenTimeToday)}
               </div>
-            </div>
+            </Link>
 
-            <div className="card">
+            <Link href="/dashboard/alerts" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <AlertTriangle size={20} style={{ color: "var(--danger)" }} />
                 <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>High-severity alerts</div>
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>{stats.highSeverityAlerts}</div>
-            </div>
+            </Link>
 
-            <div className="card">
+            <Link href="/dashboard/alerts" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <Bell size={20} style={{ color: "var(--warning)" }} />
                 <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Total alerts</div>
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>{stats.totalAlerts}</div>
-            </div>
+            </Link>
 
-            <div className="card">
+            <Link href="/dashboard/devices" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <Monitor size={20} style={{ color: "var(--primary)" }} />
                 <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Devices online</div>
@@ -167,7 +182,7 @@ export default function DashboardPage() {
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>
                 {stats.onlineDevices} <span style={{ fontSize: "0.875rem", color: "var(--muted)", fontWeight: 500 }}>/{family.devices.length}</span>
               </div>
-            </div>
+            </Link>
           </div>
 
           <div
@@ -190,6 +205,43 @@ export default function DashboardPage() {
               View locations
             </Link>
           </div>
+
+          {recentAlerts.length > 0 && (
+            <div className="card" style={{ marginBottom: "1.5rem" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
+                <h2 style={{ margin: 0 }}>Recent alerts</h2>
+                <Link href="/dashboard/alerts" className="button secondary" style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}>
+                  View all
+                </Link>
+              </div>
+              <ul className="list">
+                {recentAlerts.map((alert) => (
+                  <li key={alert.id}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                        <span
+                          className={`badge ${
+                            alert.severity === "high"
+                              ? "badge-red"
+                              : alert.severity === "medium"
+                              ? "badge-amber"
+                              : "badge-green"
+                          }`}
+                        >
+                          {alert.severity}
+                        </span>
+                        <strong>{formatCategory(alert.category)}</strong>
+                        <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                          · {deviceNameMap[alert.device_id] || alert.device_id.slice(0, 8)} · {formatRelative(alert.created_at)}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: "0.9rem", marginTop: "0.2rem" }}>{alert.summary}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="card">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>

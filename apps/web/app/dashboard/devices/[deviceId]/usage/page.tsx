@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Settings, BarChart3 } from "lucide-react";
+import { Settings, BarChart3, Eye, EyeOff } from "lucide-react";
 import { api, Family } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
+import { getAppDisplayName, isLikelySystemProcess } from "@/lib/apps";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 
 interface UsageRow {
@@ -21,6 +22,7 @@ export default function DeviceUsagePage() {
   const [family, setFamily] = useState<Family | null>(null);
   const [usage, setUsage] = useState<UsageRow[]>([]);
   const [range, setRange] = useState<Range>("today");
+  const [showSystem, setShowSystem] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -68,8 +70,16 @@ export default function DeviceUsagePage() {
   }, [deviceId, from, to]);
 
   const device = family?.devices.find((d) => d.id === deviceId);
-  const maxSeconds = Math.max(1, ...usage.map((u) => u.total_seconds));
-  const totalTime = usage.reduce((sum, u) => sum + u.total_seconds, 0);
+  const systemCount = useMemo(
+    () => usage.filter((u) => isLikelySystemProcess(u.process_name)).length,
+    [usage]
+  );
+  const visibleUsage = useMemo(
+    () => (showSystem ? usage : usage.filter((u) => !isLikelySystemProcess(u.process_name))),
+    [usage, showSystem]
+  );
+  const maxSeconds = Math.max(1, ...visibleUsage.map((u) => u.total_seconds));
+  const totalTime = visibleUsage.reduce((sum, u) => sum + u.total_seconds, 0);
 
   if (loading) return <div className="container">Loading…</div>;
 
@@ -113,11 +123,20 @@ export default function DeviceUsagePage() {
           <span style={{ color: "var(--muted)" }}>
             Total active time: <strong>{formatDuration(totalTime)}</strong>
           </span>
+          <button
+            type="button"
+            className={showSystem ? "secondary" : "button"}
+            onClick={() => setShowSystem((s) => !s)}
+            style={{ marginLeft: "auto" }}
+          >
+            {showSystem ? <Eye size={16} /> : <EyeOff size={16} />}
+            {showSystem ? "Hide system processes" : `Show system processes (${systemCount})`}
+          </button>
         </div>
       </div>
 
       <div className="card" style={{ overflowX: "auto" }}>
-        {usage.length === 0 ? (
+        {visibleUsage.length === 0 ? (
           <p>No usage data for this period yet. Make sure the child agent tray app is running.</p>
         ) : (
           <table className="table" style={{ minWidth: 500 }}>
@@ -129,9 +148,9 @@ export default function DeviceUsagePage() {
               </tr>
             </thead>
             <tbody>
-              {usage.map((row) => (
+              {visibleUsage.map((row) => (
                 <tr key={row.process_name}>
-                  <td>{row.process_name}</td>
+                  <td>{getAppDisplayName(row.process_name)}</td>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                       <div

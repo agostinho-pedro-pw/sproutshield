@@ -27,7 +27,7 @@ public static class Program
             return new DpapiCredentialStore(SharedStoragePaths.CredentialsFilePath, logger);
         });
 
-        builder.Services.AddHttpClient<ILocationProvider, IpLocationProvider>();
+        builder.Services.AddHttpClient();
 
         builder.Services.AddSingleton<ISproutShieldApiClient>(sp =>
         {
@@ -76,10 +76,9 @@ public static class Program
             var windowsLogger = sp.GetRequiredService<ILogger<WindowsLocationProvider>>();
             providers.Add(new WindowsLocationProvider(windowsLogger));
 
-            var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient();
-            var ipLogger = sp.GetRequiredService<ILogger<IpLocationProvider>>();
-            providers.Add(new IpLocationProvider(httpClient, ipLogger));
-
+            // When Windows geolocation is unavailable (returns 0,0), the backend
+            // performs throttled server-side IP geolocation instead of calling
+            // third-party plain-HTTP services from the child device.
             var chainLogger = sp.GetService<ILogger<LocationProviderChain>>();
             return new LocationProviderChain(providers, chainLogger);
         });
