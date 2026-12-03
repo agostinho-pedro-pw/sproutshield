@@ -97,6 +97,7 @@ class Policy(Base):
     web_rules = Column(JSON, default=list, nullable=False)
     time_rules = Column(JSON, default=list, nullable=False)
     location_rules = Column(JSON, default=list, nullable=False)
+    ml_settings = Column(JSON, default=dict, nullable=False)
     created_at = Column(DateTime, default=utc_now, nullable=False)
 
     device = relationship("Device", back_populates="policy")
@@ -113,6 +114,7 @@ class Alert(Base):
     summary = Column(String, nullable=False)
     context = Column(String, nullable=True)
     details = Column(String, nullable=True)
+    confidence = Column(Float, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
     acknowledged_at = Column(DateTime, nullable=True)
 

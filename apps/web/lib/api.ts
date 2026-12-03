@@ -62,7 +62,7 @@ export const api = {
     fetchJson("/api/v1/devices/pairing-code", { method: "POST", body: JSON.stringify(data) }),
   getDevice: (id: string) => fetchJson(`/api/v1/devices/${id}`),
   getDevicePolicy: (id: string) => fetchJson(`/api/v1/devices/${id}/policy/parent`),
-  updateDevicePolicy: (id: string, policy: { version: number; rules: PolicyRule[] }) =>
+  updateDevicePolicy: (id: string, policy: Policy) =>
     fetchJson(`/api/v1/devices/${id}/policy`, { method: "PUT", body: JSON.stringify(policy) }),
   getDeviceLocation: (id: string) => fetchJson(`/api/v1/devices/${id}/location`),
   deleteDevice: (id: string) => fetchJson(`/api/v1/devices/${id}`, { method: "DELETE" }),
@@ -82,6 +82,27 @@ export interface PolicyRule {
   action: "block" | "allow" | "alert";
   target?: string;
   details?: Record<string, unknown>;
+}
+
+export interface MlSettings {
+  screen_text_analysis_enabled: boolean;
+  scan_mode: string;
+  scan_packages: string[];
+  scan_interval_seconds: number;
+  max_text_length: number;
+  pause_on_low_battery: boolean;
+  pause_when_screen_off: boolean;
+  risk_threshold: number;
+}
+
+export interface Policy {
+  version: number;
+  rules: PolicyRule[];
+  app_rules: Record<string, unknown>[];
+  web_rules: Record<string, unknown>[];
+  time_rules: Record<string, unknown>[];
+  location_rules: Record<string, unknown>[];
+  ml_settings: MlSettings;
 }
 
 export interface Family {
@@ -104,6 +125,7 @@ export interface Alert {
   category: string;
   severity: string;
   summary: string;
+  confidence: number | null;
   created_at: string;
   device_id: string;
 }

@@ -28,4 +28,7 @@ public sealed class MlSettings
 
     [JsonPropertyName("pause_when_screen_off")]
     public bool PauseWhenScreenOff { get; set; } = true;
+
+    [JsonPropertyName("risk_threshold")]
+    public float RiskThreshold { get; set; } = 0.8f;
 }

@@ -29,6 +29,7 @@ def list_alerts(
             "category": a.category,
             "severity": a.severity,
             "summary": a.summary,
+            "confidence": a.confidence,
             "created_at": a.created_at.isoformat() if a.created_at else None,
             "device_id": a.device_id,
         }

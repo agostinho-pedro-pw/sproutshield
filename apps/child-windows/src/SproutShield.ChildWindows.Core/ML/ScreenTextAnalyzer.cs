@@ -45,6 +45,9 @@ public sealed class ScreenTextAnalyzer : IDisposable
             var intervalMs = Math.Max(1000, policy.MlSettings.ScanIntervalSeconds * 1000);
             _timer.Change(TimeSpan.Zero, TimeSpan.FromMilliseconds(intervalMs));
         }
+
+        if (_analyzer is not null)
+            _analyzer.MinRisk = policy.MlSettings.RiskThreshold;
     }
 
     public void SetPowerState(bool screenOn, bool lowBattery)
@@ -96,7 +99,8 @@ public sealed class ScreenTextAnalyzer : IDisposable
                 Category = "risk_detected",
                 Severity = result.Severity,
                 Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
-                Details = $"Severity: {result.Severity}, confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}"
+                Details = $"Severity: {result.Severity}, confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}",
+                Confidence = result.Confidence,
             });
         }
         catch (Exception ex)

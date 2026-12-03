@@ -67,6 +67,17 @@ class PolicyRule(BaseModel):
     details: dict[str, Any] = {}
 
 
+class MlSettings(BaseModel):
+    screen_text_analysis_enabled: bool = True
+    scan_mode: str = "all"
+    scan_packages: list[str] = []
+    scan_interval_seconds: int = 5
+    max_text_length: int = 2000
+    pause_on_low_battery: bool = True
+    pause_when_screen_off: bool = True
+    risk_threshold: float = Field(0.8, ge=0.0, le=1.0)
+
+
 class Policy(BaseModel):
     version: int = 1
     rules: list[PolicyRule] = []
@@ -74,6 +85,7 @@ class Policy(BaseModel):
     web_rules: list[dict[str, Any]] = []
     time_rules: list[dict[str, Any]] = []
     location_rules: list[dict[str, Any]] = []
+    ml_settings: MlSettings = MlSettings()
 
 
 class AlertPayload(BaseModel):
@@ -81,6 +93,7 @@ class AlertPayload(BaseModel):
     severity: str = "medium"
     summary: str = Field(..., min_length=1)
     details: str | None = None
+    confidence: float | None = Field(None, ge=0.0, le=1.0)
 
 
 class AlertOut(BaseModel):
@@ -88,6 +101,7 @@ class AlertOut(BaseModel):
     category: str
     severity: str
     summary: str
+    confidence: float | None = None
     created_at: datetime
 
     class Config:

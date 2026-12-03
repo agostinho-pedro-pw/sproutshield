@@ -9,7 +9,7 @@ from app.api.deps import get_current_device, get_current_user, get_db
 from app.core.security import create_access_token, get_password_hash
 from app.crud import get_family
 from app.db.models import Device, User, utc_now
-from app.schemas import AlertPayload, AppUsageAggregate, AppUsagePayload, Policy
+from app.schemas import AlertPayload, AppUsageAggregate, AppUsagePayload, MlSettings, Policy
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -145,6 +145,11 @@ def get_policy(device_id: str, device: Device = Depends(get_current_device)):
     return Policy(
         version=policy.version,
         rules=policy.rules or [],
+        app_rules=policy.app_rules or [],
+        web_rules=policy.web_rules or [],
+        time_rules=policy.time_rules or [],
+        location_rules=policy.location_rules or [],
+        ml_settings=MlSettings(**(policy.ml_settings or {})),
     )
 
 
@@ -171,6 +176,11 @@ def get_policy_as_parent(
     return Policy(
         version=policy.version,
         rules=policy.rules or [],
+        app_rules=policy.app_rules or [],
+        web_rules=policy.web_rules or [],
+        time_rules=policy.time_rules or [],
+        location_rules=policy.location_rules or [],
+        ml_settings=MlSettings(**(policy.ml_settings or {})),
     )
 
 
@@ -205,6 +215,11 @@ def update_policy(
         {"type": rule.type, "action": rule.action, "target": rule.target, "details": rule.details}
         for rule in payload.rules
     ]
+    policy.app_rules = payload.app_rules or []
+    policy.web_rules = payload.web_rules or []
+    policy.time_rules = payload.time_rules or []
+    policy.location_rules = payload.location_rules or []
+    policy.ml_settings = payload.ml_settings.model_dump() if payload.ml_settings else {}
 
     db.commit()
     return {"version": policy.version}
@@ -229,6 +244,7 @@ def ingest_alert(
         severity=payload.severity,
         summary=payload.summary,
         details=payload.details,
+        confidence=payload.confidence,
     )
     db.add(alert)
     db.commit()

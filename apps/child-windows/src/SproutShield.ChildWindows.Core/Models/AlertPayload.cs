@@ -18,4 +18,7 @@ public sealed class AlertPayload
 
     [JsonPropertyName("details")]
     public string? Details { get; set; }
+
+    [JsonPropertyName("confidence")]
+    public float? Confidence { get; set; }
 }

@@ -18,7 +18,7 @@ public sealed class TextRiskAnalyzer : IDisposable
 {
     private readonly InferenceSession _session;
     private readonly KeeperTokenizer _tokenizer;
-    private readonly float _minRisk;
+    private float _minRisk;
     private readonly ILogger<TextRiskAnalyzer>? _logger;
 
     private TextRiskAnalyzer(InferenceSession session, KeeperTokenizer tokenizer, float minRisk, ILogger<TextRiskAnalyzer>? logger)
@@ -27,6 +27,12 @@ public sealed class TextRiskAnalyzer : IDisposable
         _tokenizer = tokenizer;
         _minRisk = minRisk;
         _logger = logger;
+    }
+
+    public float MinRisk
+    {
+        get => _minRisk;
+        set => _minRisk = Math.Clamp(value, 0f, 1f);
     }
 
     public RiskResult? Analyze(string text)

@@ -52,6 +52,7 @@ export default function AlertsPage() {
                 <th>Time</th>
                 <th>Category</th>
                 <th>Severity</th>
+                <th>Confidence</th>
                 <th>Summary</th>
                 <th>Device</th>
               </tr>
@@ -69,6 +70,9 @@ export default function AlertsPage() {
                     >
                       {alert.severity}
                     </span>
+                  </td>
+                  <td>
+                    {alert.confidence != null ? `${Math.round(alert.confidence * 100)}%` : "—"}
                   </td>
                   <td>{alert.summary}</td>
                   <td style={{ fontFamily: "monospace", fontSize: "0.8rem" }}>{alert.device_id.slice(0, 8)}</td>

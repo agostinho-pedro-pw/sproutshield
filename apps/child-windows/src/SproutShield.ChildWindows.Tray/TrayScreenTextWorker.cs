@@ -3,9 +3,11 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.ML;
 using SproutShield.ChildWindows.Core.Models;
 using SproutShield.ChildWindows.Core.Reporting;
+using SproutShield.ChildWindows.Core.Security;
 
 namespace SproutShield.ChildWindows.Tray;
 
@@ -19,21 +21,28 @@ public sealed class TrayScreenTextWorker : IDisposable
     private readonly IScreenTextSource _textSource;
     private readonly IAlertReporter _alertReporter;
     private readonly DebugLogService _debugLog;
+    private readonly ISproutShieldApiClient _apiClient;
+    private readonly ICredentialStore _credentialStore;
     private readonly ILogger<TrayScreenTextWorker>? _logger;
     private readonly DispatcherTimer _timer;
     private string _lastFingerprint = string.Empty;
+    private int _ticksUntilPolicySync;
 
     public TrayScreenTextWorker(
         TextRiskAnalyzer? analyzer,
         IScreenTextSource textSource,
         IAlertReporter alertReporter,
         DebugLogService debugLog,
+        ISproutShieldApiClient apiClient,
+        ICredentialStore credentialStore,
         ILogger<TrayScreenTextWorker>? logger = null)
     {
         _analyzer = analyzer;
         _textSource = textSource;
         _alertReporter = alertReporter;
         _debugLog = debugLog;
+        _apiClient = apiClient;
+        _credentialStore = credentialStore;
         _logger = logger;
         _timer = new DispatcherTimer(
             TimeSpan.FromSeconds(5),
@@ -50,6 +59,12 @@ public sealed class TrayScreenTextWorker : IDisposable
         {
             if (_analyzer is null)
                 return;
+
+            if (--_ticksUntilPolicySync <= 0)
+            {
+                _ticksUntilPolicySync = 6; // sync every ~30 seconds
+                await SyncPolicyAsync();
+            }
 
             var snapshot = await _textSource.CaptureAsync();
             if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Text))
@@ -91,7 +106,8 @@ public sealed class TrayScreenTextWorker : IDisposable
                 Category = "risk_detected",
                 Severity = result.Severity,
                 Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
-                Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}"
+                Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}",
+                Confidence = result.Confidence,
             });
             _debugLog.Log(snapshot.Source, snapshot.Text, result.Category, result.Severity, result.Confidence, result.Ms, true, $"Alert sent; fingerprint={fingerprint}");
         }
@@ -110,4 +126,29 @@ public sealed class TrayScreenTextWorker : IDisposable
     }
 
     public void Dispose() => _timer.Stop();
+
+    private async Task SyncPolicyAsync()
+    {
+        try
+        {
+            var credentials = await _credentialStore.LoadAsync();
+            if (credentials is null)
+                return;
+
+            _apiClient.SetAccessToken(credentials.AccessToken);
+            var policy = await _apiClient.GetPolicyAsync(credentials.DeviceId);
+
+            var intervalSeconds = Math.Max(1, policy.MlSettings.ScanIntervalSeconds);
+            var interval = TimeSpan.FromSeconds(intervalSeconds);
+            if (_timer.Interval != interval)
+                _timer.Interval = interval;
+
+            if (_analyzer is not null)
+                _analyzer.MinRisk = policy.MlSettings.RiskThreshold;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Policy sync failed");
+        }
+    }
 }
