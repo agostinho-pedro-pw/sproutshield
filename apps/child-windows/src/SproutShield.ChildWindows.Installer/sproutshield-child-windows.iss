@@ -5,7 +5,7 @@
 
 #define MyAppName "SproutShield Child Agent"
 #define MyAppShortName "SproutShieldChild"
-#define MyAppVersion "0.1.21"
+#define MyAppVersion "0.1.22"
 #define MyAppPublisher "SproutShield"
 #define MyAppURL "https://github.com/jodendaal/sproutshield"
 #define ServiceName "SproutShieldChild"
@@ -31,6 +31,8 @@ SolidCompression=yes
 WizardStyle=modern
 MinVersion=10.0
 UninstallDisplayIcon={app}\SproutShield.ChildWindows.Tray.exe
+CloseApplications=yes
+CloseApplicationsFilter=*SproutShield*.exe
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -65,3 +67,15 @@ Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Description: "Launch Sprou
 ; Stop and remove the service
 Filename: "{sys}\sc.exe"; Parameters: "stop {#ServiceName}"; Flags: runhidden
 Filename: "{sys}\sc.exe"; Parameters: "delete {#ServiceName}"; Flags: runhidden
+
+[Code]
+function InitializeSetup(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  // Stop the service and close the tray app before replacing files so the
+  // installer does not need a reboot.
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop {#ServiceName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM SproutShield.ChildWindows.Tray.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := True;
+end;
