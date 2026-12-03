@@ -105,6 +105,23 @@ public partial class App : Application
 
         Services = services.BuildServiceProvider();
 
+        // Migrate any existing user-scoped DPAPI credentials to machine scope so the
+        // Windows service (LocalSystem) can decrypt them after updates/reinstalls.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var credentialStore = Services.GetRequiredService<ICredentialStore>();
+                var credentials = await credentialStore.LoadAsync();
+                if (credentials is not null)
+                    await credentialStore.SaveAsync(credentials);
+            }
+            catch
+            {
+                // ignore migration errors; pairing flow will handle missing credentials
+            }
+        });
+
         var screenWorker = Services.GetRequiredService<TrayScreenTextWorker>();
         screenWorker.Start();
 
