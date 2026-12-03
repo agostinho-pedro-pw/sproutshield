@@ -103,6 +103,54 @@ export const api = {
       total: number;
     }>;
   },
+
+  // Usage
+  getUsageSummary: (
+    familyId: string,
+    params?: {
+      device_id?: string;
+      from_date?: string;
+      to_date?: string;
+    }
+  ) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+          query.set(key, String(value));
+        }
+      });
+    }
+    return fetchJson(`/api/v1/families/${familyId}/usage/summary?${query.toString()}`) as Promise<UsageSummary>;
+  },
+
+  listUsage: (
+    familyId: string,
+    params?: {
+      skip?: number;
+      limit?: number;
+      process_name?: string;
+      window_title?: string;
+      device_id?: string;
+      from_date?: string;
+      to_date?: string;
+      sort_by?: string;
+      sort_order?: "asc" | "desc";
+    }
+  ) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+          query.set(key, String(value));
+        }
+      });
+    }
+    return fetchJson(`/api/v1/families/${familyId}/usage?${query.toString()}`) as Promise<{
+      items: UsageEntry[];
+      total: number;
+    }>;
+  },
 };
 
 export interface PolicyRule {
@@ -156,4 +204,23 @@ export interface Alert {
   confidence: number | null;
   created_at: string;
   device_id: string;
+}
+
+export interface UsageEntry {
+  id: string;
+  device_id: string;
+  device_name: string;
+  process_name: string;
+  window_title: string | null;
+  started_at: string;
+  duration_seconds: number;
+  created_at: string;
+}
+
+export interface UsageSummary {
+  total_seconds: number;
+  total_sessions: number;
+  top_apps: { process_name: string; total_seconds: number; sessions: number }[];
+  daily_totals: { date: string; total_seconds: number }[];
+  device_totals: { device_id: string; device_name: string; total_seconds: number; sessions: number }[];
 }

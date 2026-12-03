@@ -123,3 +123,27 @@ class AppUsageAggregate(BaseModel):
     process_name: str
     total_seconds: int
     sessions: int
+
+
+class UsageEntryOut(BaseModel):
+    id: str
+    device_id: str
+    device_name: str
+    process_name: str
+    window_title: str | None = None
+    started_at: datetime
+    duration_seconds: int
+    created_at: datetime
+
+
+class UsageEntriesResponse(BaseModel):
+    items: list[UsageEntryOut]
+    total: int
+
+
+class UsageSummary(BaseModel):
+    total_seconds: int
+    total_sessions: int
+    top_apps: list[dict[str, Any]]
+    daily_totals: list[dict[str, Any]]
+    device_totals: list[dict[str, Any]]
