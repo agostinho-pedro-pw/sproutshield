@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
-import type { ColDef } from "ag-grid-community";
+import type { ColDef, SortChangedEvent } from "ag-grid-community";
 import { CheckCircle, X, Ban } from "lucide-react";
 import { api, Alert, Family } from "@/lib/api";
 import { formatCategory, formatRelative } from "@/lib/format";
@@ -91,10 +91,35 @@ export default function AlertsPage() {
 
   const [selectedGroup, setSelectedGroup] = useState<AlertGroup | null>(null);
   const [acknowledging, setAcknowledging] = useState(false);
+  const [familyId, setFamilyId] = useState<string | null>(null);
 
-  const familyId = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("sproutshield_family_id");
+  useEffect(() => {
+    let cancelled = false;
+    async function resolveFamily() {
+      try {
+        let id = localStorage.getItem("sproutshield_family_id");
+        if (!id) {
+          const families: Family[] = await api.listFamilies();
+          if (families.length > 0) {
+            id = families[0].id;
+            localStorage.setItem("sproutshield_family_id", id);
+          }
+        }
+        if (!cancelled) {
+          setFamilyId(id);
+          if (!id) setLoading(false);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err.message);
+          setLoading(false);
+        }
+      }
+    }
+    resolveFamily();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const deviceNameMap = useMemo(() => {
@@ -233,13 +258,18 @@ export default function AlertsPage() {
     [deviceNameMap]
   );
 
-  const handleSortChanged = (event: any) => {
-    const model = event.api.getSortModel ? event.api.getSortModel() : [];
-    if (model && model.length > 0) {
-      const { colId, sort } = model[0];
-      if (SORTABLE_COLUMNS.includes(colId)) {
-        setSortBy(colId);
-        setSortOrder(sort === "asc" ? "asc" : "desc");
+  const handleSortChanged = (event: SortChangedEvent<AlertGroup>) => {
+    const sorted = event.api.getColumnState().find((c) => c.sort != null);
+    if (sorted) {
+      const apiField =
+        sorted.colId === "firstAt"
+          ? "created_at"
+          : sorted.colId === "deviceId"
+          ? "device_id"
+          : sorted.colId;
+      if (SORTABLE_COLUMNS.includes(apiField)) {
+        setSortBy(apiField);
+        setSortOrder(sorted.sort === "asc" ? "asc" : "desc");
       }
     } else {
       setSortBy("created_at");
@@ -350,6 +380,7 @@ export default function AlertsPage() {
             pagination={false}
             rowSelection="single"
             domLayout="autoHeight"
+            onSortChanged={handleSortChanged}
             onRowClicked={(event) => setSelectedGroup(event.data as AlertGroup)}
           />
         )}

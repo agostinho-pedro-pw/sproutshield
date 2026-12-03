@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { Shield, Save, X } from "lucide-react";
+import { Shield, Globe, Save, X } from "lucide-react";
 import { api, Family, Policy, PolicyRule } from "@/lib/api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { formatPlatform } from "@/lib/format";
@@ -29,11 +29,13 @@ const appPresets = [
 
 export default function PolicyPage() {
   const { deviceId } = useParams() as { deviceId: string };
+  const hasLoaded = useRef(false);
   const [deviceName, setDeviceName] = useState("");
   const [devicePlatform, setDevicePlatform] = useState("");
   const [rules, setRules] = useState<PolicyRule[]>([]);
   const [mlSettings, setMlSettings] = useState<Policy["ml_settings"]>(defaultMlSettings);
   const [packageName, setPackageName] = useState("");
+  const [webHost, setWebHost] = useState("");
   const [recentApps, setRecentApps] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,13 +44,15 @@ export default function PolicyPage() {
   const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
+    hasLoaded.current = false;
     async function load() {
       try {
         const policy: Policy = await api.getDevicePolicy(deviceId);
         const initialRules = policy.rules || [];
-        const initialMl = policy.ml_settings || defaultMlSettings;
+        const initialMl = { ...defaultMlSettings, ...(policy.ml_settings || {}) };
         setRules(initialRules);
         setMlSettings(initialMl);
+        setIsDirty(false);
 
         let familyId = localStorage.getItem("sproutshield_family_id");
         if (!familyId) {
@@ -84,16 +88,19 @@ export default function PolicyPage() {
       } catch (err: any) {
         setError(err.message);
       } finally {
+        hasLoaded.current = true;
         setLoading(false);
       }
     }
     load();
   }, [deviceId]);
 
-  useEffect(() => {
-    setIsDirty(true);
-    setSaved(false);
-  }, [rules, mlSettings]);
+  function markDirty() {
+    if (hasLoaded.current) {
+      setIsDirty(true);
+      setSaved(false);
+    }
+  }
 
   function addAppBlock(target: string) {
     const trimmed = target.trim();
@@ -101,6 +108,20 @@ export default function PolicyPage() {
     if (rules.some((r) => r.type === "app" && r.action === "block" && r.target === trimmed)) return;
     setRules([...rules, { type: "app", action: "block", target: trimmed, details: {} }]);
     setPackageName("");
+    markDirty();
+  }
+
+  function addWebBlock(host: string) {
+    const normalized = host
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .split("/")[0];
+    if (!normalized) return;
+    if (rules.some((r) => r.type === "web" && r.action === "block" && r.target === normalized)) return;
+    setRules([...rules, { type: "web", action: "block", target: normalized, details: {} }]);
+    setWebHost("");
+    markDirty();
   }
 
   function handleAddSubmit(e: React.FormEvent) {
@@ -108,8 +129,19 @@ export default function PolicyPage() {
     addAppBlock(packageName);
   }
 
+  function handleAddWebSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    addWebBlock(webHost);
+  }
+
   function removeRule(index: number) {
     setRules(rules.filter((_, i) => i !== index));
+    markDirty();
+  }
+
+  function updateMlSettings(patch: Partial<Policy["ml_settings"]>) {
+    setMlSettings((prev) => ({ ...prev, ...patch }));
+    markDirty();
   }
 
   async function savePolicy() {
@@ -227,29 +259,114 @@ export default function PolicyPage() {
       </div>
 
       <div className="card" style={{ marginTop: "1rem" }}>
-        <h2 style={{ marginTop: 0 }}>Risk detection</h2>
-        <label htmlFor="risk-threshold">
-          Alert certainty: <strong>{Math.round(mlSettings.risk_threshold * 100)}%</strong>
-        </label>
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "0.5rem" }}>
-          <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>More alerts</span>
+        <h2 style={{ marginTop: 0 }}>Website blocking</h2>
+        <form onSubmit={handleAddWebSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem", flexWrap: "wrap" }}>
           <input
-            id="risk-threshold"
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={mlSettings.risk_threshold}
-            onChange={(e) =>
-              setMlSettings({ ...mlSettings, risk_threshold: parseFloat(e.target.value) })
-            }
-            style={{ flex: 1 }}
+            type="text"
+            placeholder="e.g. example.com"
+            value={webHost}
+            onChange={(e) => setWebHost(e.target.value)}
+            style={{ flex: 1, minWidth: 220 }}
           />
-          <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Higher certainty</span>
-        </div>
-        <p style={{ color: "var(--muted)", fontSize: "0.9rem", marginBottom: 0 }}>
-          Alerts are only sent when the risk model is at least this confident.
+          <button type="submit">
+            <Globe size={16} />
+            Block website
+          </button>
+        </form>
+        <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginBottom: 0 }}>
+          Enter a domain name to block (also applies to the rules list above).
         </p>
+      </div>
+
+      <div className="card" style={{ marginTop: "1rem" }}>
+        <h2 style={{ marginTop: 0 }}>Risk detection</h2>
+
+        <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={mlSettings.screen_text_analysis_enabled}
+            onChange={(e) => updateMlSettings({ screen_text_analysis_enabled: e.target.checked })}
+            style={{ width: "auto" }}
+          />
+          <span>Enable on-device screen text analysis</span>
+        </label>
+
+        <div style={{ opacity: mlSettings.screen_text_analysis_enabled ? 1 : 0.6 }}>
+          <label htmlFor="risk-threshold">
+            Alert certainty: <strong>{Math.round(mlSettings.risk_threshold * 100)}%</strong>
+          </label>
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "0.5rem" }}>
+            <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>More alerts</span>
+            <input
+              id="risk-threshold"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={mlSettings.risk_threshold}
+              onChange={(e) => updateMlSettings({ risk_threshold: parseFloat(e.target.value) })}
+              style={{ flex: 1 }}
+            />
+            <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Higher certainty</span>
+          </div>
+          <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
+            Alerts are only sent when the risk model is at least this confident.
+          </p>
+
+          <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: "1rem" }}>
+            <div>
+              <label htmlFor="scan-mode">Scan scope</label>
+              <select
+                id="scan-mode"
+                value={mlSettings.scan_mode}
+                onChange={(e) => updateMlSettings({ scan_mode: e.target.value })}
+              >
+                <option value="all">All apps</option>
+                <option value="selected">Selected apps only</option>
+              </select>
+            </div>
+            {mlSettings.scan_mode === "selected" && (
+              <div>
+                <label htmlFor="scan-packages">Apps to scan (comma-separated)</label>
+                <input
+                  id="scan-packages"
+                  type="text"
+                  placeholder="e.g. discord, chrome, msedge"
+                  value={(mlSettings.scan_packages || []).join(", ")}
+                  onChange={(e) =>
+                    updateMlSettings({
+                      scan_packages: e.target.value
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", marginTop: "1rem" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={mlSettings.pause_when_screen_off}
+                onChange={(e) => updateMlSettings({ pause_when_screen_off: e.target.checked })}
+                style={{ width: "auto" }}
+              />
+              <span>Pause when screen is locked / off</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={mlSettings.pause_on_low_battery}
+                onChange={(e) => updateMlSettings({ pause_on_low_battery: e.target.checked })}
+                style={{ width: "auto" }}
+              />
+              <span>Pause on low battery</span>
+            </label>
+          </div>
+        </div>
       </div>
 
       {isDirty && (

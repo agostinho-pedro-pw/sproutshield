@@ -64,6 +64,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   function logout() {
     localStorage.removeItem("sproutshield_token");
+    localStorage.removeItem("sproutshield_family_id");
     router.replace("/login");
   }
 

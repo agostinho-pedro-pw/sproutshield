@@ -3,26 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, Family } from "@/lib/api";
-
-function formatRelative(iso: string): string {
-  const date = new Date(iso);
-  const diff = Date.now() - date.getTime();
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
-
-function formatPlatform(platform: string): string {
-  if (platform === "windows") return "Windows";
-  if (platform === "android") return "Android";
-  return platform.charAt(0).toUpperCase() + platform.slice(1);
-}
+import { formatPlatform, formatRelative } from "@/lib/format";
 
 export default function DevicesPage() {
   const [family, setFamily] = useState<Family | null>(null);

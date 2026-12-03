@@ -1,44 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
-import { LatLngExpression } from "leaflet";
+import dynamic from "next/dynamic";
 import { MapPin, Navigation, Clock } from "lucide-react";
 import { api, Family } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
-import "leaflet/dist/leaflet.css";
+import type { LocationInfo } from "@/components/LocationMap";
 
-interface LocationInfo {
-  deviceId: string;
-  name: string;
-  latitude: number;
-  longitude: number;
-  updatedAt: string | null;
-}
-
-function LocationMap({ locations }: { locations: LocationInfo[] }) {
-  const valid = locations.filter((l) => l.latitude && l.longitude);
-  const center: LatLngExpression =
-    valid.length > 0 ? [valid[0].latitude, valid[0].longitude] : [51.505, -0.09];
-
-  return (
-    <MapContainer center={center} zoom={13} style={{ height: "100%", width: "100%", minHeight: 360 }}>
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      {valid.map((loc) => (
-        <Marker key={loc.deviceId} position={[loc.latitude, loc.longitude]}>
-          <Popup>
-            <strong>{loc.name}</strong>
-            <br />
-            {loc.updatedAt ? formatRelative(loc.updatedAt) : "No timestamp"}
-          </Popup>
-        </Marker>
-      ))}
-    </MapContainer>
-  );
-}
+const LocationMap = dynamic(() => import("@/components/LocationMap"), {
+  ssr: false,
+  loading: () => (
+    <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>
+      Loading map…
+    </div>
+  ),
+});
 
 export default function LocationPage() {
   const [family, setFamily] = useState<Family | null>(null);
@@ -61,29 +37,15 @@ export default function LocationPage() {
           setLoading(false);
           return;
         }
-        const fam = await api.getFamily(familyId);
+        const fam: Family = await api.getFamily(familyId);
         setFamily(fam);
-        const locs: LocationInfo[] = [];
-        for (const device of fam.devices) {
-          try {
-            const loc = await api.getDeviceLocation(device.id);
-            locs.push({
-              deviceId: device.id,
-              name: device.name,
-              latitude: loc.latitude || 0,
-              longitude: loc.longitude || 0,
-              updatedAt: loc.updated_at || null,
-            });
-          } catch {
-            locs.push({
-              deviceId: device.id,
-              name: device.name,
-              latitude: 0,
-              longitude: 0,
-              updatedAt: null,
-            });
-          }
-        }
+        const locs: LocationInfo[] = fam.devices.map((device) => ({
+          deviceId: device.id,
+          name: device.name,
+          latitude: device.last_location?.latitude || 0,
+          longitude: device.last_location?.longitude || 0,
+          updatedAt: device.last_location?.updated_at || null,
+        }));
         setLocations(locs);
       } catch (err: any) {
         setError(err.message);
@@ -98,7 +60,7 @@ export default function LocationPage() {
     return <div className="container">Loading…</div>;
   }
 
-  const hasAnyLocation = locations.some((l) => l.latitude && l.longitude);
+  const hasAnyLocation = locations.some((l) => l.latitude !== 0 || l.longitude !== 0);
 
   return (
     <div className="container">

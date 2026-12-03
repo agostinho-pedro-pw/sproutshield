@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
-import type { ColDef } from "ag-grid-community";
+import type { ColDef, ICellRendererParams, SortChangedEvent } from "ag-grid-community";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -15,7 +15,7 @@ import {
   BarChart,
   Bar,
 } from "recharts";
-import { Shield, Eye, EyeOff, Ban } from "lucide-react";
+import { Eye, EyeOff, Ban } from "lucide-react";
 import { api, Family, PolicyRule, UsageAppAggregate, UsageSummary } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { getAppDisplayName, isLikelySystemProcess } from "@/lib/apps";
@@ -31,18 +31,20 @@ function formatTooltipMinutes(value: number): string {
   return `${value.toFixed(1)} min`;
 }
 
-interface BlockButtonParams {
-  processName: string;
+interface BlockButtonProps extends ICellRendererParams<UsageAppAggregate> {
   deviceId: string;
   blocking: string | null;
   blockApp: (name: string) => void;
 }
 
-function BlockButton(props: { params: BlockButtonParams }) {
-  const { processName, deviceId, blocking, blockApp } = props.params;
+function BlockButton({ data, deviceId, blocking, blockApp }: BlockButtonProps) {
+  const processName = data?.process_name;
+  if (!processName) return null;
+
   const disabled = deviceId === "all" || blocking === processName;
   return (
     <button
+      type="button"
       className="secondary"
       style={{ padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
       disabled={disabled}
@@ -75,6 +77,7 @@ function rangeDates(range: Range) {
 
 export default function UsagePage() {
   const router = useRouter();
+  const [familyId, setFamilyId] = useState<string | null>(null);
   const [family, setFamily] = useState<Family | null>(null);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [entries, setEntries] = useState<UsageAppAggregate[]>([]);
@@ -94,94 +97,125 @@ export default function UsagePage() {
   const [sortBy, setSortBy] = useState("total_seconds");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
-  const familyId = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("sproutshield_family_id");
-  }, []);
-
   const { from, to } = useMemo(() => rangeDates(range), [range]);
 
   useEffect(() => {
-    async function load() {
-      if (!familyId) {
-        setLoading(false);
-        return;
+    let cancelled = false;
+    async function resolveFamily() {
+      try {
+        let id = localStorage.getItem("sproutshield_family_id");
+        if (!id) {
+          const families: Family[] = await api.listFamilies();
+          if (families.length > 0) {
+            id = families[0].id;
+            localStorage.setItem("sproutshield_family_id", id);
+          }
+        }
+        if (cancelled) return;
+        if (!id) {
+          setLoading(false);
+          return;
+        }
+        setFamilyId(id);
+        const fam = await api.getFamily(id);
+        if (!cancelled) setFamily(fam);
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err.message);
+          setLoading(false);
+        }
       }
+    }
+    resolveFamily();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!familyId) return;
+    let cancelled = false;
+    async function loadSummary() {
       setLoading(true);
       setError("");
       try {
-        const fam = await api.getFamily(familyId);
-        setFamily(fam);
-
         const deviceParam = deviceId === "all" ? undefined : deviceId;
-        const [sumResult] = await Promise.all([
-          api.getUsageSummary(familyId, {
-            device_id: deviceParam,
-            from_date: from,
-            to_date: to,
-          }),
-          loadEntries(deviceParam),
-        ]);
-        setSummary(sumResult);
+        const sumResult = await api.getUsageSummary(familyId!, {
+          device_id: deviceParam,
+          from_date: from,
+          to_date: to,
+        });
+        if (!cancelled) setSummary(sumResult);
+      } catch (err: any) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    loadSummary();
+    return () => {
+      cancelled = true;
+    };
+  }, [familyId, deviceId, from, to]);
+
+  useEffect(() => {
+    if (!familyId) return;
+    let cancelled = false;
+    async function loadEntries() {
+      try {
+        const result = await api.listUsageApps(familyId!, {
+          skip: page * pageSize,
+          limit: pageSize,
+          q: q || undefined,
+          device_id: deviceId === "all" ? undefined : deviceId,
+          from_date: from,
+          to_date: to,
+          sort_by: sortBy,
+          sort_order: sortOrder,
+        });
+        if (!cancelled) {
+          setEntries(result.items);
+          setTotalEntries(result.total);
+        }
+      } catch (err: any) {
+        if (!cancelled) setError(err.message);
+      }
+    }
+    loadEntries();
+    return () => {
+      cancelled = true;
+    };
+  }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceId, from, to]);
+
+  const blockApp = useCallback(
+    async (processName: string) => {
+      if (deviceId === "all" || !family) return;
+      const device = family.devices.find((d) => d.id === deviceId);
+      if (!device) return;
+      if (!confirm(`Block "${getAppDisplayName(processName)}" on ${device.name}?`)) return;
+      setBlocking(processName);
+      try {
+        const policy = await api.getDevicePolicy(deviceId);
+        const existing = (policy.rules || []).some(
+          (r: PolicyRule) => r.type === "app" && r.action === "block" && r.target === processName
+        );
+        if (existing) {
+          router.push(`/dashboard/devices/${deviceId}/policy`);
+          return;
+        }
+        await api.updateDevicePolicy(deviceId, {
+          ...policy,
+          rules: [...(policy.rules || []), { type: "app", action: "block", target: processName, details: {} }],
+        });
+        router.push(`/dashboard/devices/${deviceId}/policy`);
       } catch (err: any) {
         setError(err.message);
       } finally {
-        setLoading(false);
+        setBlocking(null);
       }
-    }
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [familyId, deviceId, from, to]);
-
-  async function loadEntries(deviceParam?: string) {
-    if (!familyId) return;
-    const result = await api.listUsageApps(familyId, {
-      skip: page * pageSize,
-      limit: pageSize,
-      q: q || undefined,
-      device_id: deviceParam,
-      from_date: from,
-      to_date: to,
-      sort_by: sortBy,
-      sort_order: sortOrder,
-    });
-    setEntries(result.items);
-    setTotalEntries(result.total);
-  }
-
-  useEffect(() => {
-    if (familyId) {
-      loadEntries(deviceId === "all" ? undefined : deviceId);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceId, from, to]);
-
-  async function blockApp(processName: string) {
-    if (deviceId === "all" || !family) return;
-    const device = family.devices.find((d) => d.id === deviceId);
-    if (!device) return;
-    if (!confirm(`Block "${getAppDisplayName(processName)}" on ${device.name}?`)) return;
-    setBlocking(processName);
-    try {
-      const policy = await api.getDevicePolicy(deviceId);
-      const existing = (policy.rules || []).some(
-        (r: PolicyRule) => r.type === "app" && r.action === "block" && r.target === processName
-      );
-      if (existing) {
-        router.push(`/dashboard/devices/${deviceId}/policy`);
-        return;
-      }
-      await api.updateDevicePolicy(deviceId, {
-        ...policy,
-        rules: [...(policy.rules || []), { type: "app", action: "block", target: processName, details: {} }],
-      });
-      router.push(`/dashboard/devices/${deviceId}/policy`);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBlocking(null);
-    }
-  }
+    },
+    [deviceId, family, router]
+  );
 
   const filteredEntries = useMemo(() => {
     if (showSystem) return entries;
@@ -194,41 +228,35 @@ export default function UsagePage() {
         headerName: "App",
         field: "process_name",
         flex: 1,
-        valueFormatter: (p: any) => getAppDisplayName(p.value),
+        valueFormatter: (p) => (p.value ? getAppDisplayName(String(p.value)) : ""),
       },
       {
         headerName: "Total time",
         field: "total_seconds",
         width: 150,
-        valueFormatter: (p: any) => formatDuration(p.value),
+        valueFormatter: (p) => formatDuration(Number(p.value) || 0),
       },
       { headerName: "Sessions", field: "sessions", width: 120 },
-      ...(deviceId === "all"
-        ? [] as ColDef<UsageAppAggregate>[]
-        : []),
       {
         headerName: "Actions",
         width: 110,
+        sortable: false,
         cellRenderer: BlockButton,
-        cellRendererParams: (params: any) => ({
-          processName: params.data.process_name,
+        cellRendererParams: {
           deviceId,
           blocking,
           blockApp,
-        }),
+        },
       },
     ],
-    [deviceId, blocking]
+    [deviceId, blocking, blockApp]
   );
 
-  const handleSortChanged = (event: any) => {
-    const model = event.api.getSortModel ? event.api.getSortModel() : [];
-    if (model && model.length > 0) {
-      const { colId, sort } = model[0];
-      if (SORTABLE_COLUMNS.includes(colId)) {
-        setSortBy(colId);
-        setSortOrder(sort === "asc" ? "asc" : "desc");
-      }
+  const handleSortChanged = (event: SortChangedEvent<UsageAppAggregate>) => {
+    const sorted = event.api.getColumnState().find((c) => c.sort != null);
+    if (sorted && SORTABLE_COLUMNS.includes(sorted.colId)) {
+      setSortBy(sorted.colId);
+      setSortOrder(sorted.sort === "asc" ? "asc" : "desc");
     } else {
       setSortBy("total_seconds");
       setSortOrder("desc");
@@ -238,22 +266,32 @@ export default function UsagePage() {
 
   const totalPages = Math.max(1, Math.ceil(totalEntries / pageSize));
 
+  const visibleTopApps = useMemo(
+    () =>
+      (summary?.top_apps || []).filter((a) => showSystem || !isLikelySystemProcess(a.process_name)),
+    [summary, showSystem]
+  );
+
   const topAppData = useMemo(
     () =>
-      (summary?.top_apps || [])
-        .filter((a) => showSystem || !isLikelySystemProcess(a.process_name))
+      visibleTopApps
         .slice(0, 8)
         .map((a) => ({ name: getAppDisplayName(a.process_name), minutes: a.total_seconds / 60 })),
-    [summary, showSystem]
+    [visibleTopApps]
   );
 
   const dailyData = useMemo(
     () =>
       (summary?.daily_totals || []).map((d) => ({
-        date: new Date(d.date).toLocaleDateString(undefined, { weekday: "short" }),
+        date: new Date(d.date).toLocaleDateString(
+          undefined,
+          range === "month"
+            ? { month: "short", day: "numeric" }
+            : { weekday: "short", day: "numeric" }
+        ),
         minutes: d.total_seconds / 60,
       })),
-    [summary]
+    [summary, range]
   );
 
   const deviceData = useMemo(
@@ -362,10 +400,10 @@ export default function UsagePage() {
             <div>
               <div style={{ color: "var(--muted)" }}>Top app</div>
               <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                {summary?.top_apps[0] ? getAppDisplayName(summary.top_apps[0].process_name) : "—"}
+                {visibleTopApps[0] ? getAppDisplayName(visibleTopApps[0].process_name) : "—"}
               </div>
               <div style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                {formatDuration(summary?.top_apps[0]?.total_seconds || 0)}
+                {formatDuration(visibleTopApps[0]?.total_seconds || 0)}
               </div>
             </div>
             <div>
