@@ -6,7 +6,7 @@ import type { ColDef } from "ag-grid-community";
 import { api, Alert } from "@/lib/api";
 
 import "ag-grid-community/styles/ag-grid.css";
-import "ag-grid-community/styles/ag-theme-alpine-dark.css";
+import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
