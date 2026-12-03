@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_db
 from app.crud import create_family, get_family, list_user_families
 from app.db.models import AppUsage, Device, Family, User
-from app.schemas import FamilyCreate, FamilyOut, UsageEntriesResponse, UsageSummary
+from app.schemas import FamilyCreate, FamilyOut, UsageAppsResponse, UsageEntriesResponse, UsageSummary
 
 
 def _last_location(device: Device) -> dict | None:
@@ -142,6 +142,69 @@ def list_family_usage(
                 "started_at": r.started_at.isoformat() if r.started_at else None,
                 "duration_seconds": r.duration_seconds,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+        "total": total,
+    }
+
+
+@router.get("/{family_id}/usage/apps", response_model=UsageAppsResponse)
+def list_family_usage_apps(
+    family_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(25, ge=1, le=200),
+    device_id: str | None = None,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+    sort_by: str = Query("total_seconds", pattern="^(process_name|total_seconds|sessions)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    q: str | None = None,
+):
+    family = get_family(db, family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    base = db.query(AppUsage).join(Device).filter(Device.family_id == family_id)
+    if device_id:
+        base = base.filter(AppUsage.device_id == device_id)
+    if from_date:
+        base = base.filter(AppUsage.started_at >= from_date)
+    if to_date:
+        base = base.filter(AppUsage.started_at <= to_date)
+    if q:
+        base = base.filter(AppUsage.process_name.ilike(f"%{q}%"))
+
+    total = int(base.with_entities(func.count(func.distinct(AppUsage.process_name))).scalar() or 0)
+
+    query = (
+        base.group_by(AppUsage.process_name)
+        .with_entities(
+            AppUsage.process_name,
+            func.coalesce(func.sum(AppUsage.duration_seconds), 0).label("total_seconds"),
+            func.count(AppUsage.id).label("sessions"),
+        )
+    )
+
+    sort_column = {"process_name": AppUsage.process_name, "total_seconds": func.sum(AppUsage.duration_seconds), "sessions": func.count(AppUsage.id)}.get(
+        sort_by, func.sum(AppUsage.duration_seconds)
+    )
+    query = query.order_by(desc(sort_column) if sort_order == "desc" else asc(sort_column))
+
+    rows = query.offset(skip).limit(limit).all()
+
+    return {
+        "items": [
+            {
+                "process_name": r.process_name,
+                "total_seconds": int(r.total_seconds),
+                "sessions": int(r.sessions),
             }
             for r in rows
         ],

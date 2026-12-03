@@ -153,6 +153,33 @@ export const api = {
       total: number;
     }>;
   },
+
+  listUsageApps: (
+    familyId: string,
+    params?: {
+      skip?: number;
+      limit?: number;
+      device_id?: string;
+      from_date?: string;
+      to_date?: string;
+      sort_by?: string;
+      sort_order?: "asc" | "desc";
+      q?: string;
+    }
+  ) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+          query.set(key, String(value));
+        }
+      });
+    }
+    return fetchJson(`/api/v1/families/${familyId}/usage/apps?${query.toString()}`) as Promise<{
+      items: UsageAppAggregate[];
+      total: number;
+    }>;
+  },
 };
 
 export interface PolicyRule {
@@ -217,6 +244,12 @@ export interface UsageEntry {
   started_at: string;
   duration_seconds: number;
   created_at: string;
+}
+
+export interface UsageAppAggregate {
+  process_name: string;
+  total_seconds: number;
+  sessions: number;
 }
 
 export interface UsageSummary {

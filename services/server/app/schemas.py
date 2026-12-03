@@ -141,6 +141,17 @@ class UsageEntriesResponse(BaseModel):
     total: int
 
 
+class UsageAppAggregate(BaseModel):
+    process_name: str
+    total_seconds: int
+    sessions: int
+
+
+class UsageAppsResponse(BaseModel):
+    items: list[UsageAppAggregate]
+    total: int
+
+
 class UsageSummary(BaseModel):
     total_seconds: int
     total_sessions: int

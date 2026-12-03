@@ -14,13 +14,13 @@ import {
   BarChart,
   Bar,
 } from "recharts";
-import { api, Family, UsageEntry, UsageSummary } from "@/lib/api";
+import { api, Family, UsageAppAggregate, UsageSummary } from "@/lib/api";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-const SORTABLE_COLUMNS = ["started_at", "process_name", "duration_seconds", "device_id"];
+const SORTABLE_COLUMNS = ["process_name", "total_seconds", "sessions"];
 
 type Range = "today" | "yesterday" | "week" | "month";
 type Tab = "overview" | "details";
@@ -51,7 +51,7 @@ function rangeDates(range: Range) {
 export default function UsagePage() {
   const [family, setFamily] = useState<Family | null>(null);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
-  const [entries, setEntries] = useState<UsageEntry[]>([]);
+  const [entries, setEntries] = useState<UsageAppAggregate[]>([]);
   const [totalEntries, setTotalEntries] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -64,7 +64,7 @@ export default function UsagePage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [q, setQ] = useState("");
-  const [sortBy, setSortBy] = useState("started_at");
+  const [sortBy, setSortBy] = useState("total_seconds");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const familyId = useMemo(() => {
@@ -108,7 +108,7 @@ export default function UsagePage() {
 
   async function loadEntries(deviceParam?: string) {
     if (!familyId) return;
-    const result = await api.listUsage(familyId, {
+    const result = await api.listUsageApps(familyId, {
       skip: page * pageSize,
       limit: pageSize,
       q: q || undefined,
@@ -129,23 +129,16 @@ export default function UsagePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceId, from, to]);
 
-  const columnDefs = useMemo<ColDef<UsageEntry>[]>(
+  const columnDefs = useMemo<ColDef<UsageAppAggregate>[]>(
     () => [
+      { headerName: "App", field: "process_name", flex: 1 },
       {
-        headerName: "Time",
-        field: "started_at",
-        width: 180,
-        valueFormatter: (p: any) => new Date(p.value).toLocaleString(),
-      },
-      { headerName: "Device", field: "device_name", width: 140 },
-      { headerName: "App", field: "process_name", width: 180 },
-      { headerName: "Window Title", field: "window_title", flex: 1 },
-      {
-        headerName: "Duration",
-        field: "duration_seconds",
-        width: 120,
+        headerName: "Total time",
+        field: "total_seconds",
+        width: 150,
         valueFormatter: (p: any) => formatDuration(p.value),
       },
+      { headerName: "Sessions", field: "sessions", width: 120 },
     ],
     []
   );
@@ -364,7 +357,7 @@ export default function UsagePage() {
             <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
               <input
                 type="text"
-                placeholder="Search usage records..."
+                placeholder="Search apps..."
                 value={q}
                 onChange={(e) => { setQ(e.target.value); setPage(0); }}
                 className="input"
