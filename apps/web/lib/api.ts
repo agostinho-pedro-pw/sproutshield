@@ -74,7 +74,35 @@ export const api = {
   },
 
   // Alerts
-  listAlerts: (familyId: string) => fetchJson(`/api/v1/families/${familyId}/alerts`),
+  listAlerts: (
+    familyId: string,
+    params?: {
+      skip?: number;
+      limit?: number;
+      category?: string;
+      severity?: string;
+      device_id?: string;
+      confidence_min?: number;
+      confidence_max?: number;
+      from_date?: string;
+      to_date?: string;
+      sort_by?: string;
+      sort_order?: "asc" | "desc";
+    }
+  ) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+          query.set(key, String(value));
+        }
+      });
+    }
+    return fetchJson(`/api/v1/families/${familyId}/alerts?${query.toString()}`) as Promise<{
+      items: Alert[];
+      total: number;
+    }>;
+  },
 };
 
 export interface PolicyRule {

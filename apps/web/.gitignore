@@ -1,0 +1,21 @@
+# Dependencies
+node_modules
+
+# Next.js build output
+.next
+out
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Vercel / local env
+.env*.local
+.vercel
+
+# IDE
+.vscode
+.idea
+
+# OS
+.DS_Store
+Thumbs.db

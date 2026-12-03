@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
@@ -13,6 +16,17 @@ def list_alerts(
     family_id: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(25, ge=1, le=200),
+    category: str | None = None,
+    severity: str | None = None,
+    device_id: str | None = None,
+    confidence_min: float | None = Query(None, ge=0.0, le=1.0),
+    confidence_max: float | None = Query(None, ge=0.0, le=1.0),
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+    sort_by: str = Query("created_at", pattern="^(created_at|category|severity|confidence|device_id)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
 ):
     family = get_family(db, family_id)
     if not family:
@@ -22,16 +36,42 @@ def list_alerts(
     if current_user.id not in member_ids:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
-    alerts = db.query(Alert).filter(Alert.family_id == family_id).order_by(Alert.created_at.desc()).all()
-    return [
-        {
-            "id": a.id,
-            "category": a.category,
-            "severity": a.severity,
-            "summary": a.summary,
-            "confidence": a.confidence,
-            "created_at": a.created_at.isoformat() if a.created_at else None,
-            "device_id": a.device_id,
-        }
-        for a in alerts
-    ]
+    query = db.query(Alert).filter(Alert.family_id == family_id)
+
+    if category:
+        query = query.filter(Alert.category.ilike(f"%{category}%"))
+    if severity:
+        query = query.filter(Alert.severity.ilike(f"%{severity}%"))
+    if device_id:
+        query = query.filter(Alert.device_id.ilike(f"%{device_id}%"))
+    if confidence_min is not None:
+        query = query.filter(Alert.confidence >= confidence_min)
+    if confidence_max is not None:
+        query = query.filter(Alert.confidence <= confidence_max)
+    if from_date:
+        query = query.filter(Alert.created_at >= from_date)
+    if to_date:
+        query = query.filter(Alert.created_at <= to_date)
+
+    total = query.with_entities(func.count(Alert.id)).scalar()
+
+    sort_column = getattr(Alert, sort_by, Alert.created_at)
+    query = query.order_by(desc(sort_column) if sort_order == "desc" else asc(sort_column))
+
+    alerts = query.offset(skip).limit(limit).all()
+
+    return {
+        "items": [
+            {
+                "id": a.id,
+                "category": a.category,
+                "severity": a.severity,
+                "summary": a.summary,
+                "confidence": a.confidence,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+                "device_id": a.device_id,
+            }
+            for a in alerts
+        ],
+        "total": total,
+    }

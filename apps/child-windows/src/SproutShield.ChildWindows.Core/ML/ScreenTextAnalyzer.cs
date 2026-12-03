@@ -96,7 +96,7 @@ public sealed class ScreenTextAnalyzer : IDisposable
 
             await _alertReporter.ReportAsync(new AlertPayload
             {
-                Category = "risk_detected",
+                Category = result.Category,
                 Severity = result.Severity,
                 Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
                 Details = $"Severity: {result.Severity}, confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}",
