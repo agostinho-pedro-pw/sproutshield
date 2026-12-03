@@ -4,59 +4,230 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="SproutShield Child Agent" Height="520" Width="560"
-        MinHeight="420" MinWidth="480"
+        Title="SproutShield Child Agent" Height="560" Width="580"
+        MinHeight="480" MinWidth="500"
         ResizeMode="CanResize"
-        WindowStartupLocation="CenterScreen">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="20">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        WindowStartupLocation="CenterScreen"
+        Background="#F8FAFC"
+        FontFamily="Segoe UI">
+    <Window.Resources>
+        <SolidColorBrush x:Key="PrimaryBrush" Color="#0F766E" />
+        <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#115E59" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+        <SolidColorBrush x:Key="BorderBrushLight" Color="#E5E7EB" />
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
 
-            <TextBlock Grid.Row="0" Text="SproutShield Child Agent" FontSize="20" FontWeight="Bold" Margin="0,0,0,16" />
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushLight}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
 
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4">
-                <TextBlock Text="Server URL:" Width="100" VerticalAlignment="Center" />
-                <TextBox Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" Width="300" />
-                <Button Content="Apply" Command="{Binding ApplyServerUrlCommand}" Width="75" Margin="8,0,0,0" />
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#374151" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+        <Style x:Key="InputStyle" TargetType="TextBox">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="BorderBrush" Value="#D1D5DB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="2" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource PrimaryBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PrimaryHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="#111827" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="BorderBrush" Value="#D1D5DB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F3F4F6" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="SproutShield Child Agent" FontSize="20" FontWeight="Bold" Foreground="#111827" />
+                <TextBlock Text="Connect this PC to your family dashboard." FontSize="12.5" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" />
             </StackPanel>
-
-            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4">
-                <TextBlock Text="Device name:" Width="100" VerticalAlignment="Center" />
-                <TextBox Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" Width="380" />
-            </StackPanel>
-
-            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,4">
-                <TextBlock Text="Pairing code:" Width="100" VerticalAlignment="Center" />
-                <TextBox Text="{Binding PairingCode, UpdateSourceTrigger=PropertyChanged}" Width="380" MaxLength="16" CharacterCasing="Upper" />
-            </StackPanel>
-
-            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Left" Margin="100,4,0,0">
-                <Button Content="Pair" Command="{Binding PairCommand}" Width="100" />
-                <Button Content="Unpair" Command="{Binding UnpairCommand}" Width="100" Margin="8,0,0,0" />
-                <Button Content="Send test alert" Command="{Binding TestAlertCommand}" Width="120" Margin="8,0,0,0" />
-            </StackPanel>
-
-            <StackPanel Grid.Row="5" Margin="0,16,0,0">
-                <TextBlock Text="Manual text analysis (for testing):" FontWeight="Bold" Margin="0,0,0,4" />
-                <TextBox Text="{Binding TestText, UpdateSourceTrigger=PropertyChanged}" Height="80" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
-                <StackPanel Orientation="Horizontal" Margin="0,4">
-                    <Button Content="Analyse" Command="{Binding AnalyseCommand}" Width="100" />
-                    <TextBlock Text="{Binding AnalysisResult}" TextWrapping="Wrap" Margin="12,0,0,0" VerticalAlignment="Center" />
-                </StackPanel>
-            </StackPanel>
-
-            <Border Grid.Row="6" Background="GhostWhite" BorderBrush="LightGray" BorderThickness="1" Padding="12" Margin="0,16,0,0">
-                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="999" Padding="10,4">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#FEF3C7" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPaired}" Value="True">
+                                <Setter Property="Background" Value="#D1FAE5" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding PairedBadgeText}" FontWeight="SemiBold" FontSize="12">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#92400E" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPaired}" Value="True">
+                                    <Setter Property="Foreground" Value="#065F46" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Border>
         </Grid>
-    </ScrollViewer>
+
+        <!-- Tabs -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <TabItem Header="Setup &amp; Pairing" Padding="12,6" FontWeight="SemiBold">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,12,0,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Server connection" FontSize="14" FontWeight="SemiBold" Foreground="#111827" Margin="0,0,0,10" />
+                                <TextBlock Text="Server URL" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Style="{StaticResource InputStyle}" Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="1" Content="Apply" Command="{Binding ApplyServerUrlCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" MinWidth="76" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Pair this Windows PC" FontSize="14" FontWeight="SemiBold" Foreground="#111827" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Device name" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource InputStyle}" Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+
+                                <TextBlock Text="6-character pairing code (from parent dashboard)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource InputStyle}" Text="{Binding PairingCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="16" CharacterCasing="Upper" Margin="0,0,0,14" />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Pair device" Command="{Binding PairCommand}" Style="{StaticResource PrimaryButtonStyle}" MinWidth="115" />
+                                    <Button Content="Unpair" Command="{Binding UnpairCommand}" Style="{StaticResource DangerButtonStyle}" Margin="8,0,0,0" MinWidth="90" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Diagnostics &amp; Testing" Padding="12,6" FontWeight="SemiBold">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,12,0,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Agent status" FontSize="14" FontWeight="SemiBold" Foreground="#111827" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding ModelStatusText}" FontSize="12.5" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Send test alert" Command="{Binding TestAlertCommand}" Style="{StaticResource SecondaryButtonStyle}" />
+                                    <Button Content="Open Debug Log" Command="{Binding OpenDebugLogCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Manual text risk test" FontSize="14" FontWeight="SemiBold" Foreground="#111827" Margin="0,0,0,6" />
+                                <TextBlock Text="Type sample text below to test the on-device Lighthouse Keeper model." FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,8" />
+                                <TextBox Style="{StaticResource InputStyle}" Text="{Binding TestText, UpdateSourceTrigger=PropertyChanged}" Height="82" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Analyse" Command="{Binding AnalyseCommand}" Style="{StaticResource PrimaryButtonStyle}" MinWidth="95" />
+                                    <TextBlock Text="{Binding AnalysisResult}" TextWrapping="Wrap" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12.5" Foreground="#111827" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Status bar -->
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,12,0,0">
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12.5" Foreground="#374151" />
+        </Border>
+    </Grid>
 </Window>

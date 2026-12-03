@@ -7,7 +7,7 @@ namespace SproutShield.ChildWindows.Core.Tests;
 public class WebBlockerTests
 {
     [Fact]
-    public void ReplaceManagedSection_Adds_Block_Entries()
+    public void ReplaceManagedSection_Adds_Ipv4_And_Ipv6_Block_Entries()
     {
         var input = "127.0.0.1 localhost";
         var rules = new List<string> { "bad.example.com", "another.test" };
@@ -16,7 +16,20 @@ public class WebBlockerTests
         Assert.Contains(HostsFileWebBlocker.MarkerStart, output);
         Assert.Contains(HostsFileWebBlocker.MarkerEnd, output);
         Assert.Contains("127.0.0.1 bad.example.com", output);
+        Assert.Contains("::1 bad.example.com", output);
         Assert.Contains("127.0.0.1 another.test", output);
+        Assert.Contains("::1 another.test", output);
+    }
+
+    [Fact]
+    public void ExpandHostVariants_Includes_Www_For_Bare_Domain()
+    {
+        var expanded = HostsFileWebBlocker.ExpandHostVariants("example.com").ToList();
+        Assert.Contains("example.com", expanded);
+        Assert.Contains("www.example.com", expanded);
+
+        var alreadyWww = HostsFileWebBlocker.ExpandHostVariants("www.example.com").ToList();
+        Assert.Single(alreadyWww);
     }
 
     [Fact]

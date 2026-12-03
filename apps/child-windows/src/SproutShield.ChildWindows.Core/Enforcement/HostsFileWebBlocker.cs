@@ -44,6 +44,7 @@ public sealed class HostsFileWebBlocker : IWebBlocker
             .Where(r => string.Equals(r.Action, "block", StringComparison.OrdinalIgnoreCase))
             .Select(r => NormalizeHost(r.Host))
             .Where(h => !string.IsNullOrWhiteSpace(h))
+            .SelectMany(ExpandHostVariants)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(h => h, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -97,10 +98,24 @@ public sealed class HostsFileWebBlocker : IWebBlocker
         {
             builder.Append("127.0.0.1 ");
             builder.AppendLine(host);
+            builder.Append("::1 ");
+            builder.AppendLine(host);
         }
 
         builder.AppendLine(MarkerEnd);
         return builder.ToString();
+    }
+
+    internal static IEnumerable<string> ExpandHostVariants(string host)
+    {
+        yield return host;
+        // Also block www.<domain> for bare domains (e.g. example.com -> www.example.com)
+        if (!host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) &&
+            host.Contains('.') &&
+            !System.Net.IPAddress.TryParse(host, out _))
+        {
+            yield return "www." + host;
+        }
     }
 
     private static string NormalizeHost(string host)

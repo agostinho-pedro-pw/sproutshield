@@ -27,6 +27,8 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private string _statusMessage = string.Empty;
     private string _testText = string.Empty;
     private string _analysisResult = string.Empty;
+    private string _pairedDeviceId = string.Empty;
+    private bool _isPaired;
     private bool _isBusy;
 
     public PairingViewModel(
@@ -46,13 +48,45 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         _modelLoadInfo = modelLoadInfo ?? new ModelLoadInfo();
 
         PairCommand = new RelayCommand(async _ => await PairAsync(), _ => !IsBusy);
-        UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy);
-        TestAlertCommand = new RelayCommand(async _ => await SendTestAlertAsync(), _ => !IsBusy);
+        UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy && IsPaired);
+        TestAlertCommand = new RelayCommand(async _ => await SendTestAlertAsync(), _ => !IsBusy && IsPaired);
         AnalyseCommand = new RelayCommand(async _ => await AnalyseAsync(), _ => !IsBusy);
         ApplyServerUrlCommand = new RelayCommand(async _ => await ApplyServerUrlAsync(), _ => !IsBusy);
+        OpenDebugLogCommand = new RelayCommand(_ =>
+        {
+            App.ShowDebugWindow();
+            return Task.CompletedTask;
+        });
         LoadSettings();
         LoadCredentialsAsync().ConfigureAwait(false);
     }
+
+    public bool IsPaired
+    {
+        get => _isPaired;
+        private set
+        {
+            if (SetProperty(ref _isPaired, value))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PairedBadgeText)));
+                ((RelayCommand)UnpairCommand).RaiseCanExecuteChanged();
+                ((RelayCommand)TestAlertCommand).RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string PairedBadgeText => IsPaired ? "Paired" : "Not paired";
+
+    public string PairedDeviceId
+    {
+        get => _pairedDeviceId;
+        private set => SetProperty(ref _pairedDeviceId, value);
+    }
+
+    public string ModelStatusText =>
+        _modelLoadInfo.Loaded
+            ? "On-device risk model ready (Lighthouse Keeper)"
+            : $"Risk model not loaded ({_modelLoadInfo.ErrorMessage ?? "missing files"})";
 
     public string PairingCode
     {
@@ -118,6 +152,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     public ICommand TestAlertCommand { get; }
     public ICommand AnalyseCommand { get; }
     public ICommand ApplyServerUrlCommand { get; }
+    public ICommand OpenDebugLogCommand { get; }
 
     public async Task LoadCredentialsAsync()
     {
@@ -125,11 +160,15 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         if (credentials is not null)
         {
             _apiClient.SetAccessToken(credentials.AccessToken);
+            IsPaired = true;
+            PairedDeviceId = credentials.DeviceId;
             StatusMessage = $"Paired as {credentials.DeviceId}";
         }
         else
         {
-            StatusMessage = "Not paired. Enter a pairing code from the parent app.";
+            IsPaired = false;
+            PairedDeviceId = string.Empty;
+            StatusMessage = "Not paired. Enter a pairing code from the parent dashboard.";
         }
     }
 
@@ -159,9 +198,11 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private async Task ApplyServerUrlAsync()
     {
         IsBusy = true;
+        StatusMessage = "Saving server URL and restarting service…";
         try
         {
-            StatusMessage = UpdateServiceUrlAndRestart(ServerUrl);
+            var url = ServerUrl;
+            StatusMessage = await Task.Run(() => UpdateServiceUrlAndRestart(url));
         }
         finally
         {
@@ -195,8 +236,11 @@ public sealed class PairingViewModel : INotifyPropertyChanged
             });
 
             _apiClient.SetAccessToken(result.AccessToken);
+            IsPaired = true;
+            PairedDeviceId = result.DeviceId;
 
-            var serviceMessage = UpdateServiceUrlAndRestart(ServerUrl);
+            var url = ServerUrl;
+            var serviceMessage = await Task.Run(() => UpdateServiceUrlAndRestart(url));
             StatusMessage = $"Paired successfully. Device ID: {result.DeviceId}. {serviceMessage}";
         }
         catch (Exception ex)
@@ -215,6 +259,8 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         try
         {
             await _credentialStore.ClearAsync();
+            IsPaired = false;
+            PairedDeviceId = string.Empty;
             StatusMessage = "Unpaired. Local credentials removed.";
         }
         catch (Exception ex)
