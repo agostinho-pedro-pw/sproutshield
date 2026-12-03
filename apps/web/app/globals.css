@@ -96,6 +96,11 @@ label {
   color: var(--text);
 }
 
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
 .card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -166,6 +171,67 @@ label {
 
 .navbar a:hover {
   color: var(--primary);
+}
+
+.navbar-link {
+  position: relative;
+  padding: 0.35rem 0.25rem;
+  border-radius: 0.375rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.navbar-link.active {
+  color: var(--primary);
+  background-color: rgba(15, 118, 110, 0.08);
+}
+
+.navbar-link.active::after {
+  content: "";
+  position: absolute;
+  bottom: -0.65rem;
+  left: 0.25rem;
+  right: 0.25rem;
+  height: 2px;
+  background: var(--primary);
+  border-radius: 2px;
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  background: var(--danger);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.brand:hover {
+  color: var(--primary);
+}
+
+.brand-icon-shield {
+  color: var(--primary);
+}
+
+.brand-icon-leaf {
+  color: #16a34a;
+  margin-left: -0.6rem;
+  margin-top: 0.2rem;
 }
 
 .container {

@@ -56,6 +56,10 @@ export const api = {
     fetchJson("/api/v1/families", { method: "POST", body: JSON.stringify({ name }) }),
   getFamily: (id: string) => fetchJson(`/api/v1/families/${id}`),
   listFamilies: () => fetchJson("/api/v1/families"),
+  updateFamily: (id: string, name: string) =>
+    fetchJson(`/api/v1/families/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
+  addChild: (familyId: string, name: string) =>
+    fetchJson(`/api/v1/families/${familyId}/children`, { method: "POST", body: JSON.stringify({ name }) }),
 
   // Devices
   generatePairingCode: (data: { family_id: string; name: string; platform: string }) =>
@@ -72,6 +76,11 @@ export const api = {
     if (toDate) params.set("to_date", toDate);
     return fetchJson(`/api/v1/devices/${id}/usage/parent?${params.toString()}`);
   },
+  assignDeviceChild: (id: string, childUserId: string | null) =>
+    fetchJson(`/api/v1/devices/${id}/child`, {
+      method: "PUT",
+      body: JSON.stringify({ child_user_id: childUserId }),
+    }),
 
   // Alerts
   listAlerts: (

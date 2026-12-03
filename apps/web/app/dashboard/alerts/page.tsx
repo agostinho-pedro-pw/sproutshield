@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AgGridReact } from "ag-grid-react";
 import type { ColDef } from "ag-grid-community";
 import { api, Alert } from "@/lib/api";
+import { formatCategory } from "@/lib/format";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
@@ -14,13 +15,6 @@ const SORTABLE_COLUMNS = ["created_at", "category", "severity", "confidence", "d
 function formatConfidence(value: number | null): string {
   if (value == null) return "—";
   return `${Math.round(value * 100)}%`;
-}
-
-function formatCategory(value: string): string {
-  return value
-    .replace(/_/g, " ")
-    .replace(/-/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export default function AlertsPage() {
@@ -229,7 +223,7 @@ export default function AlertsPage() {
         </div>
       </div>
 
-      <div className="card ag-theme-alpine" style={{ height: 500 }}>
+      <div className="card ag-theme-alpine">
         {loading && alerts.length === 0 ? (
           <p>Loading…</p>
         ) : alerts.length === 0 ? (
@@ -241,7 +235,7 @@ export default function AlertsPage() {
             defaultColDef={{ sortable: true, filter: false, resizable: true }}
             pagination={false}
             rowSelection="single"
-            domLayout="normal"
+            domLayout="autoHeight"
             onSortChanged={handleSortChanged}
           />
         )}

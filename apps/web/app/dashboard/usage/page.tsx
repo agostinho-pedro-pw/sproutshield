@@ -15,6 +15,7 @@ import {
   Bar,
 } from "recharts";
 import { api, Family, UsageAppAggregate, UsageSummary } from "@/lib/api";
+import { formatDuration } from "@/lib/format";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
@@ -24,18 +25,6 @@ const SORTABLE_COLUMNS = ["process_name", "total_seconds", "sessions"];
 
 type Range = "today" | "yesterday" | "week" | "month";
 type Tab = "overview" | "details";
-
-function formatDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return "0s";
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  if (hours > 0) {
-    return seconds > 0 ? `${hours}h ${minutes}m ${seconds}s` : `${hours}h ${minutes}m`;
-  }
-  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
-}
 
 function rangeDates(range: Range) {
   const now = new Date();
@@ -370,7 +359,7 @@ export default function UsagePage() {
             </div>
           </div>
 
-          <div className="card ag-theme-alpine" style={{ height: 500 }}>
+          <div className="card ag-theme-alpine">
             {entries.length === 0 ? (
               <p>No usage records match the current filters.</p>
             ) : (
@@ -380,6 +369,7 @@ export default function UsagePage() {
                 defaultColDef={{ sortable: true, filter: false, resizable: true }}
                 pagination={false}
                 rowSelection="single"
+                domLayout="autoHeight"
                 onSortChanged={handleSortChanged}
               />
             )}

@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { Settings, BarChart3 } from "lucide-react";
 import { api, Family } from "@/lib/api";
+import { formatDuration } from "@/lib/format";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 
 interface UsageRow {
   process_name: string;
@@ -12,18 +15,6 @@ interface UsageRow {
 }
 
 type Range = "today" | "yesterday" | "week" | "month";
-
-function formatDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return "0s";
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  if (hours > 0) {
-    return seconds > 0 ? `${hours}h ${minutes}m ${seconds}s` : `${hours}h ${minutes}m`;
-  }
-  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
-}
 
 export default function DeviceUsagePage() {
   const { deviceId } = useParams<{ deviceId: string }>();
@@ -84,11 +75,31 @@ export default function DeviceUsagePage() {
 
   return (
     <div className="container">
-      <h1>App usage: {device?.name ?? deviceId}</h1>
+      <Breadcrumbs
+        crumbs={[
+          { label: "Devices", href: "/dashboard/devices" },
+          { label: device?.name || deviceId },
+          { label: "Usage" },
+        ]}
+      />
 
-      {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
+        <h1 style={{ margin: 0 }}>App usage: {device?.name || deviceId}</h1>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <Link href={`/dashboard/devices/${deviceId}/policy`} className="button secondary" style={{ padding: "0.4rem 0.75rem" }}>
+            <Settings size={16} />
+            Policy
+          </Link>
+          <Link href={`/dashboard/devices/${deviceId}/usage`} className="button" style={{ padding: "0.4rem 0.75rem" }}>
+            <BarChart3 size={16} />
+            Usage
+          </Link>
+        </div>
+      </div>
 
-      <div className="card" style={{ marginBottom: "1rem" }}>
+      {error && <div className="error" style={{ marginTop: "1rem" }}>{error}</div>}
+
+      <div className="card" style={{ marginTop: "1rem", marginBottom: "1rem" }}>
         <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
           <label>
             Range:{" "}
@@ -141,10 +152,6 @@ export default function DeviceUsagePage() {
             </tbody>
           </table>
         )}
-      </div>
-
-      <div style={{ marginTop: "1rem" }}>
-        <Link href="/dashboard/devices">← Back to devices</Link>
       </div>
     </div>
   );

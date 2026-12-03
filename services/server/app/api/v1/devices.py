@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_device, get_current_user, get_db
 from app.core.security import create_access_token, get_password_hash
-from app.crud import get_family
+from app.crud import get_family, update_device_child
 from app.db.models import Device, User, utc_now
 from app.schemas import AlertPayload, AppUsageAggregate, AppUsagePayload, MlSettings, Policy
 
@@ -392,3 +392,36 @@ def get_app_usage_as_parent(
         AppUsageAggregate(process_name=r.process_name, total_seconds=int(r.total_seconds), sessions=int(r.sessions))
         for r in rows
     ]
+
+
+class AssignChildRequest(BaseModel):
+    child_user_id: str | None = None
+
+
+@router.put("/{device_id}/child")
+def assign_child_to_device(
+    device_id: str,
+    payload: AssignChildRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+
+    family = get_family(db, device.family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    if payload.child_user_id:
+        child_member = next(
+            (m for m in family.members if m.user_id == payload.child_user_id and m.role == "child"), None
+        )
+        if not child_member:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Child is not a member of this family")
+
+    update_device_child(db, device, payload.child_user_id)
+    return {"id": device.id, "child_user_id": device.child_user_id}

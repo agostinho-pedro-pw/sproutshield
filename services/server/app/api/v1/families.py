@@ -5,7 +5,14 @@ from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.crud import create_family, get_family, list_user_families
+from app.crud import (
+    add_family_member,
+    create_child_user,
+    create_family,
+    get_family,
+    list_user_families,
+    update_family,
+)
 from app.db.models import AppUsage, Device, Family, User
 from app.schemas import FamilyCreate, FamilyOut, UsageAppsResponse, UsageEntriesResponse, UsageSummary
 
@@ -295,3 +302,55 @@ def get_family_usage_summary(
             for r in device_totals
         ],
     }
+
+
+from pydantic import BaseModel
+
+
+class FamilyUpdate(BaseModel):
+    name: str
+
+
+class ChildCreate(BaseModel):
+    name: str
+
+
+@router.put("/{family_id}", response_model=FamilyOut)
+def rename_family(
+    family_id: str,
+    payload: FamilyUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    family = get_family(db, family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    return update_family(db, family, payload.name)
+
+
+@router.post("/{family_id}/children", status_code=status.HTTP_201_CREATED)
+def add_child(
+    family_id: str,
+    payload: ChildCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    family = get_family(db, family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    child = create_child_user(db, payload.name)
+    member = add_family_member(db, family, child, "child")
+    return {
+        "id": member.id,
+        "user_id": child.id,
+        "role": member.role,
+        "name": child.name,
+        "email": child.email,
+    }
+
