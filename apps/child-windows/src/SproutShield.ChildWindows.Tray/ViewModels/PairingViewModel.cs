@@ -182,7 +182,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
 
             _apiClient.SetAccessToken(result.AccessToken);
 
-            var serviceMessage = UpdateServiceUrlAndRestart(ServiceUrl);
+            var serviceMessage = UpdateServiceUrlAndRestart(ServerUrl);
             StatusMessage = $"Paired successfully. Device ID: {result.DeviceId}. {serviceMessage}";
         }
         catch (Exception ex)
