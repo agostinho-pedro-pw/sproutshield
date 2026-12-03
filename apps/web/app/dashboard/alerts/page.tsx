@@ -378,7 +378,7 @@ export default function AlertsPage() {
             columnDefs={columnDefs}
             defaultColDef={{ sortable: true, filter: false, resizable: true }}
             pagination={false}
-            rowSelection="single"
+            rowSelection={{ mode: "singleRow", checkboxes: false }}
             domLayout="autoHeight"
             onSortChanged={handleSortChanged}
             onRowClicked={(event) => setSelectedGroup(event.data as AlertGroup)}

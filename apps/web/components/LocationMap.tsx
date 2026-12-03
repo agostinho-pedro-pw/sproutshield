@@ -1,8 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
-import type { LatLngExpression } from "leaflet";
 import { formatRelative } from "@/lib/format";
 import "leaflet/dist/leaflet.css";
 
@@ -22,26 +21,49 @@ const pinIcon = L.divIcon({
   popupAnchor: [0, -10],
 });
 
-export default function LocationMap({ locations }: { locations: LocationInfo[] }) {
-  const valid = locations.filter((l) => l.latitude !== 0 || l.longitude !== 0);
-  const center: LatLngExpression =
-    valid.length > 0 ? [valid[0].latitude, valid[0].longitude] : [51.505, -0.09];
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
-  return (
-    <MapContainer center={center} zoom={12} style={{ height: "100%", width: "100%", minHeight: 360 }}>
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      {valid.map((loc) => (
-        <Marker key={loc.deviceId} position={[loc.latitude, loc.longitude]} icon={pinIcon}>
-          <Popup>
-            <strong>{loc.name}</strong>
-            <br />
-            {loc.updatedAt ? formatRelative(loc.updatedAt) : "No timestamp"}
-          </Popup>
-        </Marker>
-      ))}
-    </MapContainer>
-  );
+export default function LocationMap({ locations }: { locations: LocationInfo[] }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const valid = locations.filter((l) => l.latitude !== 0 || l.longitude !== 0);
+    const center: [number, number] =
+      valid.length > 0 ? [valid[0].latitude, valid[0].longitude] : [51.505, -0.09];
+
+    const map = L.map(container).setView(center, 12);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+
+    const bounds: [number, number][] = [];
+    for (const loc of valid) {
+      const point: [number, number] = [loc.latitude, loc.longitude];
+      bounds.push(point);
+      const updated = loc.updatedAt ? formatRelative(loc.updatedAt) : "No timestamp";
+      L.marker(point, { icon: pinIcon })
+        .addTo(map)
+        .bindPopup(`<strong>${escapeHtml(loc.name)}</strong><br/>${escapeHtml(updated)}`);
+    }
+
+    if (bounds.length > 1) {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+    }
+
+    return () => {
+      map.remove();
+    };
+  }, [locations]);
+
+  return <div ref={containerRef} style={{ height: "100%", width: "100%", minHeight: 360 }} />;
 }
