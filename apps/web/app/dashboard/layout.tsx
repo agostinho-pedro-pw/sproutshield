@@ -23,6 +23,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Link href="/dashboard">Overview</Link>
             <Link href="/dashboard/family">Family</Link>
             <Link href="/dashboard/devices">Devices</Link>
+            <Link href="/dashboard/usage">Usage</Link>
             <Link href="/dashboard/alerts">Alerts</Link>
             <Link href="/dashboard/location">Location</Link>
             <button onClick={logout} className="secondary" style={{ padding: "0.4rem 0.75rem" }}>
