@@ -14,17 +14,30 @@ import {
   Tooltip,
   BarChart,
   Bar,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
-import { Eye, EyeOff, Ban } from "lucide-react";
+import { Eye, EyeOff, Ban, BarChart3, PieChart as PieChartIcon, Clock, Monitor, Layers, Sparkles } from "lucide-react";
 import { api, Family, PolicyRule, UsageAppAggregate, UsageSummary } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
-import { getAppDisplayName, isLikelySystemProcess } from "@/lib/apps";
+import { getAppCategory, getAppDisplayName, isLikelySystemProcess } from "@/lib/apps";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const SORTABLE_COLUMNS = ["process_name", "total_seconds", "sessions"];
+const CHART_COLORS = ["#0f766e", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#64748b"];
+
+const RANGE_OPTIONS: { value: Range; label: string }[] = [
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "week", label: "7 days" },
+  { value: "month", label: "30 days" },
+];
+
+type ChartStyle = "donut" | "bar";
 
 function formatTooltipMinutes(value: number): string {
   if (value < 1) return `${Math.round(value * 60)}s`;
@@ -86,6 +99,7 @@ export default function UsagePage() {
   const [blocking, setBlocking] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [chartStyle, setChartStyle] = useState<ChartStyle>("donut");
   const [showSystem, setShowSystem] = useState(false);
 
   const [range, setRange] = useState<Range>("today");
@@ -222,21 +236,54 @@ export default function UsagePage() {
     return entries.filter((e) => !isLikelySystemProcess(e.process_name));
   }, [entries, showSystem]);
 
+  const visibleTopApps = useMemo(
+    () =>
+      (summary?.top_apps || []).filter((a) => showSystem || !isLikelySystemProcess(a.process_name)),
+    [summary, showSystem]
+  );
+
+  const visibleTotalSeconds = useMemo(
+    () =>
+      showSystem
+        ? summary?.total_seconds || 0
+        : visibleTopApps.reduce((sum, a) => sum + a.total_seconds, 0),
+    [summary, visibleTopApps, showSystem]
+  );
+
   const columnDefs = useMemo<ColDef<UsageAppAggregate>[]>(
     () => [
       {
         headerName: "App",
         field: "process_name",
         flex: 1,
+        minWidth: 160,
         valueFormatter: (p) => (p.value ? getAppDisplayName(String(p.value)) : ""),
+      },
+      {
+        headerName: "Category",
+        colId: "category",
+        width: 145,
+        sortable: false,
+        valueGetter: (p) => (p.data?.process_name ? getAppCategory(p.data.process_name) : "Other"),
       },
       {
         headerName: "Total time",
         field: "total_seconds",
-        width: 150,
+        width: 130,
         valueFormatter: (p) => formatDuration(Number(p.value) || 0),
       },
-      { headerName: "Sessions", field: "sessions", width: 120 },
+      {
+        headerName: "Share",
+        colId: "share",
+        width: 90,
+        sortable: false,
+        valueGetter: (p) => {
+          const secs = Number(p.data?.total_seconds) || 0;
+          if (!visibleTotalSeconds || secs <= 0) return "0%";
+          return `${Math.round((secs / visibleTotalSeconds) * 100)}%`;
+        },
+      },
+      { headerName: "Sessions", field: "sessions", width: 110 },
       {
         headerName: "Actions",
         width: 110,
@@ -249,7 +296,7 @@ export default function UsagePage() {
         },
       },
     ],
-    [deviceId, blocking, blockApp]
+    [deviceId, blocking, blockApp, visibleTotalSeconds]
   );
 
   const handleSortChanged = (event: SortChangedEvent<UsageAppAggregate>) => {
@@ -266,19 +313,43 @@ export default function UsagePage() {
 
   const totalPages = Math.max(1, Math.ceil(totalEntries / pageSize));
 
-  const visibleTopApps = useMemo(
-    () =>
-      (summary?.top_apps || []).filter((a) => showSystem || !isLikelySystemProcess(a.process_name)),
-    [summary, showSystem]
-  );
-
   const topAppData = useMemo(
     () =>
       visibleTopApps
         .slice(0, 8)
-        .map((a) => ({ name: getAppDisplayName(a.process_name), minutes: a.total_seconds / 60 })),
+        .map((a) => ({
+          name: getAppDisplayName(a.process_name),
+          seconds: a.total_seconds,
+          minutes: a.total_seconds / 60,
+        })),
     [visibleTopApps]
   );
+
+  // Group apps beyond the top 5 into "Other" so donut slices stay easy to read.
+  const appDonutData = useMemo(() => {
+    if (visibleTopApps.length === 0) return [];
+    const top = visibleTopApps.slice(0, 5).map((a) => ({
+      name: getAppDisplayName(a.process_name),
+      seconds: a.total_seconds,
+      minutes: a.total_seconds / 60,
+    }));
+    const otherSeconds = visibleTopApps.slice(5).reduce((sum, a) => sum + a.total_seconds, 0);
+    if (otherSeconds > 0) {
+      top.push({ name: "Other", seconds: otherSeconds, minutes: otherSeconds / 60 });
+    }
+    return top;
+  }, [visibleTopApps]);
+
+  const categoryData = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const app of visibleTopApps) {
+      const cat = getAppCategory(app.process_name);
+      totals.set(cat, (totals.get(cat) || 0) + app.total_seconds);
+    }
+    return Array.from(totals.entries())
+      .map(([name, seconds]) => ({ name, seconds, minutes: seconds / 60 }))
+      .sort((a, b) => b.seconds - a.seconds);
+  }, [visibleTopApps]);
 
   const dailyData = useMemo(
     () =>
@@ -298,6 +369,7 @@ export default function UsagePage() {
     () =>
       (summary?.device_totals || []).map((d) => ({
         name: d.device_name,
+        seconds: d.total_seconds,
         minutes: d.total_seconds / 60,
       })),
     [summary]
@@ -305,192 +377,358 @@ export default function UsagePage() {
 
   const systemCount = useMemo(() => entries.filter((e) => isLikelySystemProcess(e.process_name)).length, [entries]);
 
+  const rangeLabel = RANGE_OPTIONS.find((r) => r.value === range)?.label.toLowerCase() || "this period";
+  const topAppShare =
+    visibleTopApps[0] && visibleTotalSeconds > 0
+      ? Math.round((visibleTopApps[0].total_seconds / visibleTotalSeconds) * 100)
+      : 0;
+  const dailyAvgSeconds =
+    dailyData.length > 1 ? Math.round(visibleTotalSeconds / dailyData.length) : 0;
+
   return (
     <div className="container">
-      <h1>Usage</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+        <div>
+          <h1 style={{ margin: 0 }}>Screen time &amp; usage</h1>
+          <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
+            {visibleTotalSeconds > 0 && visibleTopApps[0]
+              ? `${formatDuration(visibleTotalSeconds)} recorded for ${rangeLabel} — mostly ${getAppDisplayName(visibleTopApps[0].process_name)} (${topAppShare}%).`
+              : `Track how time is spent across apps and devices.`}
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("overview")}
+            className={activeTab === "overview" ? "button" : "secondary"}
+            style={{ padding: "0.45rem 0.9rem" }}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("details")}
+            className={activeTab === "details" ? "button" : "secondary"}
+            style={{ padding: "0.45rem 0.9rem" }}
+          >
+            All apps ({filteredEntries.length})
+          </button>
+        </div>
+      </div>
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
       <div className="card" style={{ marginBottom: "1rem" }}>
-        <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
-          <label>
-            Device:{" "}
-            <select
-              value={deviceId}
-              onChange={(e) => { setDeviceId(e.target.value); setPage(0); }}
-              className="input"
-            >
-              <option value="all">All devices</option>
-              {family?.devices.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Range:{" "}
-            <select
-              value={range}
-              onChange={(e) => { setRange(e.target.value as Range); setPage(0); }}
-              className="input"
-            >
-              <option value="today">Today</option>
-              <option value="yesterday">Yesterday</option>
-              <option value="week">Last 7 days</option>
-              <option value="month">Last 30 days</option>
-            </select>
-          </label>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Time range">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={range === opt.value ? "button" : "secondary"}
+                style={{ padding: "0.4rem 0.75rem", fontSize: "0.875rem" }}
+                onClick={() => {
+                  setRange(opt.value);
+                  setPage(0);
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            aria-label="Filter by device"
+            value={deviceId}
+            onChange={(e) => { setDeviceId(e.target.value); setPage(0); }}
+            className="input"
+            style={{ width: "auto", minWidth: 160 }}
+          >
+            <option value="all">All devices</option>
+            {family?.devices.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+
           <button
             type="button"
-            className={showSystem ? "secondary" : "button"}
+            className="secondary"
             onClick={() => setShowSystem((s) => !s)}
-            style={{ marginLeft: "auto" }}
+            style={{ marginLeft: "auto", padding: "0.4rem 0.75rem", fontSize: "0.875rem" }}
           >
-            {showSystem ? <Eye size={16} /> : <EyeOff size={16} />}
-            {showSystem ? "Hide system processes" : `Show system processes (${systemCount})`}
+            {showSystem ? <Eye size={15} /> : <EyeOff size={15} />}
+            {showSystem ? "Hide system apps" : `System apps (${systemCount})`}
           </button>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button
-              onClick={() => setActiveTab("overview")}
-              style={{
-                padding: "0.5rem 1rem",
-                borderRadius: "0.375rem",
-                border: "1px solid var(--border)",
-                background: activeTab === "overview" ? "var(--accent)" : "transparent",
-                color: activeTab === "overview" ? "#fff" : "var(--foreground)",
-                cursor: "pointer",
-              }}
-            >
-              Overview
-            </button>
-            <button
-              onClick={() => setActiveTab("details")}
-              style={{
-                padding: "0.5rem 1rem",
-                borderRadius: "0.375rem",
-                border: "1px solid var(--border)",
-                background: activeTab === "details" ? "var(--accent)" : "transparent",
-                color: activeTab === "details" ? "#fff" : "var(--foreground)",
-                cursor: "pointer",
-              }}
-            >
-              Details
-            </button>
-          </div>
         </div>
       </div>
 
       {loading && !summary ? (
         <p>Loading…</p>
       ) : activeTab === "overview" ? (
+        visibleTotalSeconds === 0 ? (
+          <div className="card" style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}>
+            <Clock size={32} style={{ color: "var(--muted)", marginBottom: "0.5rem" }} />
+            <h2 style={{ margin: "0 0 0.5rem" }}>No screen time recorded for {rangeLabel}</h2>
+            <p style={{ color: "var(--muted)", maxWidth: 460, margin: "0 auto" }}>
+              Try choosing a wider range like <strong>7 days</strong>, or check that the SproutShield child agent is running on the device.
+            </p>
+          </div>
+        ) : (
         <>
           <div
-            className="card"
-            style={{ marginBottom: "1rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "1rem" }}
+            className="grid"
+            style={{ marginBottom: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "1rem" }}
           >
-            <div>
-              <div style={{ color: "var(--muted)" }}>Total time</div>
-              <div style={{ fontSize: "1.5rem", fontWeight: 600 }}>{formatDuration(summary?.total_seconds || 0)}</div>
+            <div className="card">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
+                <Clock size={16} style={{ color: "var(--primary)" }} />
+                Total screen time
+              </div>
+              <div style={{ fontSize: "1.6rem", fontWeight: 700, marginTop: "0.35rem" }}>
+                {formatDuration(visibleTotalSeconds)}
+              </div>
+              {dailyAvgSeconds > 0 && (
+                <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
+                  Avg {formatDuration(dailyAvgSeconds)} / day
+                </div>
+              )}
             </div>
-            <div>
-              <div style={{ color: "var(--muted)" }}>Sessions</div>
-              <div style={{ fontSize: "1.5rem", fontWeight: 600 }}>{summary?.total_sessions || 0}</div>
-            </div>
-            <div>
-              <div style={{ color: "var(--muted)" }}>Top app</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
+
+            <div className="card">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
+                <Sparkles size={16} style={{ color: "var(--primary)" }} />
+                Most used app
+              </div>
+              <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.35rem" }}>
                 {visibleTopApps[0] ? getAppDisplayName(visibleTopApps[0].process_name) : "—"}
               </div>
-              <div style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                {formatDuration(visibleTopApps[0]?.total_seconds || 0)}
+              <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
+                {formatDuration(visibleTopApps[0]?.total_seconds || 0)} ({topAppShare}%)
               </div>
             </div>
-            <div>
-              <div style={{ color: "var(--muted)" }}>Top device</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
+
+            <div className="card">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
+                <Layers size={16} style={{ color: "var(--primary)" }} />
+                Top category
+              </div>
+              <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.35rem" }}>
+                {categoryData[0]?.name || "—"}
+              </div>
+              <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
+                {formatDuration(categoryData[0]?.seconds || 0)}
+              </div>
+            </div>
+
+            <div className="card">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
+                <Monitor size={16} style={{ color: "var(--primary)" }} />
+                Most active device
+              </div>
+              <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.35rem" }}>
                 {summary?.device_totals[0]?.device_name || "—"}
               </div>
-              <div style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                {formatDuration(summary?.device_totals[0]?.total_seconds || 0)}
+              <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
+                {summary?.total_sessions || 0} sessions
               </div>
             </div>
           </div>
 
           <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Daily usage</h3>
-              <div style={{ width: "100%", height: 280 }}>
-                <ResponsiveContainer>
-                  <AreaChart data={dailyData}>
-                    <defs>
-                      <linearGradient id="colorMinutes" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.6} />
-                        <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="date" stroke="var(--muted)" />
-                    <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                      formatter={((value: number) => [formatTooltipMinutes(value), "Active time"]) as any}
-                    />
-                    <Area type="monotone" dataKey="minutes" stroke="var(--accent)" fillOpacity={1} fill="url(#colorMinutes)" />
-                  </AreaChart>
-                </ResponsiveContainer>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
+                <h3 style={{ margin: 0 }}>Time by app</h3>
+                <div style={{ display: "flex", gap: "0.25rem" }} role="group" aria-label="App chart style">
+                  <button
+                    type="button"
+                    className={chartStyle === "donut" ? "button" : "secondary"}
+                    style={{ padding: "0.3rem 0.55rem", fontSize: "0.8rem" }}
+                    onClick={() => setChartStyle("donut")}
+                    title="Donut chart"
+                  >
+                    <PieChartIcon size={14} />
+                    Donut
+                  </button>
+                  <button
+                    type="button"
+                    className={chartStyle === "bar" ? "button" : "secondary"}
+                    style={{ padding: "0.3rem 0.55rem", fontSize: "0.8rem" }}
+                    onClick={() => setChartStyle("bar")}
+                    title="Bar chart"
+                  >
+                    <BarChart3 size={14} />
+                    Bar
+                  </button>
+                </div>
               </div>
+
+              {chartStyle === "donut" ? (
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(170px, 1fr) minmax(130px, 1fr)", alignItems: "center", gap: "0.75rem" }}>
+                  <div style={{ width: "100%", height: 240 }}>
+                    <ResponsiveContainer>
+                      <PieChart>
+                        <Pie
+                          data={appDonutData}
+                          dataKey="minutes"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={52}
+                          outerRadius={88}
+                          paddingAngle={2}
+                        >
+                          {appDonutData.map((entry, idx) => (
+                            <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
+                          formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                    {appDonutData.map((item, idx) => {
+                      const pct = visibleTotalSeconds > 0 ? Math.round((item.seconds / visibleTotalSeconds) * 100) : 0;
+                      return (
+                        <li key={item.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", fontSize: "0.875rem" }}>
+                          <span style={{ display: "flex", alignItems: "center", gap: "0.45rem", minWidth: 0 }}>
+                            <span
+                              style={{
+                                width: 10,
+                                height: 10,
+                                borderRadius: "50%",
+                                backgroundColor: CHART_COLORS[idx % CHART_COLORS.length],
+                                flexShrink: 0,
+                              }}
+                            />
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {item.name}
+                            </span>
+                          </span>
+                          <span style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>
+                            {formatDuration(item.seconds)} · {pct}%
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : (
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={topAppData} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis type="number" stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
+                      <YAxis dataKey="name" type="category" width={130} stroke="var(--muted)" />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
+                        formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
+                      />
+                      <Bar dataKey="minutes" fill="var(--accent)" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Top apps</h3>
-              <div style={{ width: "100%", height: 280 }}>
-                <ResponsiveContainer>
-                  <BarChart data={topAppData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis type="number" stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
-                    <YAxis dataKey="name" type="category" width={140} stroke="var(--muted)" />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                      formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
-                    />
-                    <Bar dataKey="minutes" fill="var(--accent)" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <h3 style={{ marginTop: 0 }}>Time by category</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", marginTop: "1rem" }}>
+                {categoryData.map((cat, idx) => {
+                  const pct = visibleTotalSeconds > 0 ? Math.round((cat.seconds / visibleTotalSeconds) * 100) : 0;
+                  return (
+                    <div key={cat.name}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "0.25rem" }}>
+                        <strong>{cat.name}</strong>
+                        <span style={{ color: "var(--muted)" }}>
+                          {formatDuration(cat.seconds)} ({pct}%)
+                        </span>
+                      </div>
+                      <div style={{ height: 10, backgroundColor: "var(--bg)", borderRadius: 999, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${Math.max(4, pct)}%`,
+                            backgroundColor: CHART_COLORS[idx % CHART_COLORS.length],
+                            borderRadius: 999,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>By device</h3>
-              <div style={{ width: "100%", height: 280 }}>
-                <ResponsiveContainer>
-                  <BarChart data={deviceData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="name" stroke="var(--muted)" />
-                    <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                      formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
-                    />
-                    <Bar dataKey="minutes" fill="var(--accent)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+            {dailyData.length > 1 && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Daily trend</h3>
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <AreaChart data={dailyData}>
+                      <defs>
+                        <linearGradient id="colorMinutes" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.6} />
+                          <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis dataKey="date" stroke="var(--muted)" />
+                      <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
+                        formatter={((value: number) => [formatTooltipMinutes(value), "Active time"]) as any}
+                      />
+                      <Area type="monotone" dataKey="minutes" stroke="var(--accent)" fillOpacity={1} fill="url(#colorMinutes)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-            </div>
+            )}
+
+            {deviceId === "all" && deviceData.length > 1 && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>By device</h3>
+                <div style={{ width: "100%", height: 260 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={deviceData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis dataKey="name" stroke="var(--muted)" />
+                      <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
+                        formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
+                      />
+                      <Bar dataKey="minutes" fill="var(--accent)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
           </div>
         </>
+        )
       ) : (
         <>
           <div className="card" style={{ marginBottom: "1rem" }}>
-            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
               <input
                 type="text"
                 placeholder="Search apps..."
                 value={q}
                 onChange={(e) => { setQ(e.target.value); setPage(0); }}
                 className="input"
-                style={{ minWidth: 280 }}
+                style={{ width: "auto", minWidth: 260, flex: "1 1 260px", maxWidth: 400 }}
               />
+              {deviceId === "all" && (
+                <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                  Select a specific device above to block an app directly.
+                </span>
+              )}
             </div>
           </div>
 

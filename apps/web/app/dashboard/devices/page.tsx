@@ -2,14 +2,21 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Settings, BarChart3, Trash2, Copy, Check, Plus } from "lucide-react";
 import { api, Family } from "@/lib/api";
 import { formatPlatform, formatRelative } from "@/lib/format";
+
+function isOnline(lastCheckIn?: string) {
+  if (!lastCheckIn) return false;
+  return Date.now() - new Date(lastCheckIn).getTime() < 5 * 60 * 1000;
+}
 
 export default function DevicesPage() {
   const [family, setFamily] = useState<Family | null>(null);
   const [deviceName, setDeviceName] = useState("");
   const [platform, setPlatform] = useState("android");
   const [code, setCode] = useState("");
+  const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +86,18 @@ export default function DevicesPage() {
     setDeviceName("");
     setPlatform("android");
     setCode("");
+    setCopied(false);
+  }
+
+  async function copyCode() {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
   }
 
   if (loading) {
@@ -102,8 +121,16 @@ export default function DevicesPage() {
   return (
     <div className="container">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
-        <h1 style={{ margin: 0 }}>Devices</h1>
-        <button onClick={() => setIsPairModalOpen(true)}>+ Pair device</button>
+        <div>
+          <h1 style={{ margin: 0 }}>Devices</h1>
+          <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
+            Pair your children&apos;s Android phones or Windows PCs and manage their rules.
+          </p>
+        </div>
+        <button onClick={() => setIsPairModalOpen(true)}>
+          <Plus size={16} />
+          Pair device
+        </button>
       </div>
 
       {error && <div className="error" style={{ marginTop: "1rem" }}>{error}</div>}
@@ -127,7 +154,20 @@ export default function DevicesPage() {
             <tbody>
               {family.devices.map((device) => (
                 <tr key={device.id}>
-                  <td><strong>{device.name}</strong></td>
+                  <td>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        width: 8,
+                        height: 8,
+                        borderRadius: "50%",
+                        background: isOnline(device.last_check_in) ? "#16a34a" : "#9ca3af",
+                        marginRight: "0.5rem",
+                      }}
+                      title={isOnline(device.last_check_in) ? "Online" : "Offline"}
+                    />
+                    <strong>{device.name}</strong>
+                  </td>
                   <td>{formatPlatform(device.platform)}</td>
                   <td>
                     <span className={`badge ${device.is_paired ? "badge-green" : "badge-amber"}`}>
@@ -147,16 +187,32 @@ export default function DevicesPage() {
                     )}
                   </td>
                   <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                    <Link href={`/dashboard/devices/${device.id}/policy`}>Policy</Link>
-                    {" | "}
-                    <Link href={`/dashboard/devices/${device.id}/usage`}>Usage</Link>
-                    <button
-                      className="button danger"
-                      style={{ marginLeft: "0.5rem" }}
-                      onClick={() => removeDevice(device.id, device.name)}
-                    >
-                      Remove
-                    </button>
+                    <div style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center" }}>
+                      <Link
+                        href={`/dashboard/devices/${device.id}/policy`}
+                        className="button secondary"
+                        style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }}
+                      >
+                        <Settings size={14} />
+                        Policy
+                      </Link>
+                      <Link
+                        href={`/dashboard/devices/${device.id}/usage`}
+                        className="button secondary"
+                        style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }}
+                      >
+                        <BarChart3 size={14} />
+                        Usage
+                      </Link>
+                      <button
+                        className="danger"
+                        style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }}
+                        onClick={() => removeDevice(device.id, device.name)}
+                      >
+                        <Trash2 size={14} />
+                        Remove
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -227,7 +283,20 @@ export default function DevicesPage() {
 
             {code && (
               <div className="success" style={{ marginTop: "1rem" }}>
-                Pairing code: <strong style={{ fontSize: "1.5rem", letterSpacing: "0.1em" }}>{code}</strong>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                  <span>
+                    Pairing code: <strong style={{ fontSize: "1.5rem", letterSpacing: "0.1em" }}>{code}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={copyCode}
+                    style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
+                  >
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                </div>
                 <p style={{ marginBottom: 0, fontSize: "0.85rem" }}>
                   Enter this code in the SproutShield child app. It expires in 24 hours.
                 </p>

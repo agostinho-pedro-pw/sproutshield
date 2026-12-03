@@ -80,6 +80,86 @@ const systemProcessPatterns = [
   "update",
 ];
 
+export type AppCategory =
+  | "Social & Chat"
+  | "Games"
+  | "Video & Music"
+  | "Browsing"
+  | "Productivity"
+  | "Other";
+
+const categoryRules: { category: AppCategory; keywords: string[] }[] = [
+  {
+    category: "Social & Chat",
+    keywords: [
+      "discord",
+      "slack",
+      "teams",
+      "whatsapp",
+      "instagram",
+      "snapchat",
+      "tiktok",
+      "musically",
+      "facebook",
+      "messenger",
+      "twitter",
+      "reddit",
+      "telegram",
+      "signal",
+    ],
+  },
+  {
+    category: "Games",
+    keywords: [
+      "roblox",
+      "minecraft",
+      "fortnite",
+      "steam",
+      "epicgames",
+      "leagueoflegends",
+      "valorant",
+      "xbox",
+      "origin",
+      "battle.net",
+    ],
+  },
+  {
+    category: "Video & Music",
+    keywords: ["youtube", "spotify", "netflix", "twitch", "prime video", "avod", "vlc", "disney"],
+  },
+  {
+    category: "Browsing",
+    keywords: ["chrome", "msedge", "firefox", "safari", "brave", "opera", "arc"],
+  },
+  {
+    category: "Productivity",
+    keywords: [
+      "notepad",
+      "code",
+      "word",
+      "excel",
+      "powerpnt",
+      "outlook",
+      "gmail",
+      "calculator",
+      "onenote",
+      "docs",
+      "powershell",
+      "cmd",
+    ],
+  },
+];
+
+export function getAppCategory(processName: string): AppCategory {
+  const lower = processName.toLowerCase();
+  for (const rule of categoryRules) {
+    if (rule.keywords.some((k) => lower.includes(k))) {
+      return rule.category;
+    }
+  }
+  return "Other";
+}
+
 export function getAppDisplayName(processName: string): string {
   const lower = processName.toLowerCase();
   return appDisplayNames[lower] || processName;

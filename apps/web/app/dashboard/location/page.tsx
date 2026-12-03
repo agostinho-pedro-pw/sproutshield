@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { MapPin, Navigation, Clock } from "lucide-react";
+import { MapPin, Navigation, Clock, RefreshCw } from "lucide-react";
 import { api, Family } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import type { LocationInfo } from "@/components/LocationMap";
@@ -22,39 +22,42 @@ export default function LocationPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function load() {
-      try {
-        let familyId = localStorage.getItem("sproutshield_family_id");
-        if (!familyId) {
-          const families: Family[] = await api.listFamilies();
-          if (families.length > 0) {
-            familyId = families[0].id;
-            localStorage.setItem("sproutshield_family_id", familyId);
-          }
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      let familyId = localStorage.getItem("sproutshield_family_id");
+      if (!familyId) {
+        const families: Family[] = await api.listFamilies();
+        if (families.length > 0) {
+          familyId = families[0].id;
+          localStorage.setItem("sproutshield_family_id", familyId);
         }
-        if (!familyId) {
-          setLoading(false);
-          return;
-        }
-        const fam: Family = await api.getFamily(familyId);
-        setFamily(fam);
-        const locs: LocationInfo[] = fam.devices.map((device) => ({
-          deviceId: device.id,
-          name: device.name,
-          latitude: device.last_location?.latitude || 0,
-          longitude: device.last_location?.longitude || 0,
-          updatedAt: device.last_location?.updated_at || null,
-        }));
-        setLocations(locs);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
       }
+      if (!familyId) {
+        setLoading(false);
+        return;
+      }
+      const fam: Family = await api.getFamily(familyId);
+      setFamily(fam);
+      const locs: LocationInfo[] = fam.devices.map((device) => ({
+        deviceId: device.id,
+        name: device.name,
+        latitude: device.last_location?.latitude || 0,
+        longitude: device.last_location?.longitude || 0,
+        updatedAt: device.last_location?.updated_at || null,
+      }));
+      setLocations(locs);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-    load();
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loading) {
     return <div className="container">Loading…</div>;
@@ -64,7 +67,18 @@ export default function LocationPage() {
 
   return (
     <div className="container">
-      <h1>Location</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+        <div>
+          <h1 style={{ margin: 0 }}>Location</h1>
+          <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
+            Mobile devices report GPS location; Windows PCs without GPS fall back to approximate city-level IP location.
+          </p>
+        </div>
+        <button type="button" className="secondary" onClick={load} style={{ padding: "0.45rem 0.8rem" }}>
+          <RefreshCw size={15} />
+          Refresh
+        </button>
+      </div>
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
