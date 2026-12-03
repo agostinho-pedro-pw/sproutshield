@@ -3,8 +3,20 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.crud import create_family, get_family, list_user_families
-from app.db.models import User
+from app.db.models import Device, User
 from app.schemas import FamilyCreate, FamilyOut
+
+
+def _last_location(device: Device) -> dict | None:
+    latest = device.locations[-1] if device.locations else None
+    if not latest:
+        return None
+    return {
+        "latitude": latest.latitude,
+        "longitude": latest.longitude,
+        "updated_at": latest.timestamp.isoformat(),
+    }
+
 
 router = APIRouter(prefix="/families", tags=["families"])
 
@@ -56,6 +68,8 @@ def get_family_details(
                 "platform": d.platform,
                 "child_user_id": d.child_user_id,
                 "is_paired": bool(d.access_token_hash),
+                "last_check_in": d.last_check_in.isoformat() if d.last_check_in else None,
+                "last_location": _last_location(d),
             }
             for d in family.devices
         ],

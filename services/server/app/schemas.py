@@ -44,6 +44,7 @@ class DeviceOut(BaseModel):
     platform: str
     created_at: datetime
     is_paired: bool = False
+    last_check_in: datetime | None = None
 
     class Config:
         from_attributes = True

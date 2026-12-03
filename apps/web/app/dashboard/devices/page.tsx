@@ -4,6 +4,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, Family } from "@/lib/api";
 
+function formatRelative(iso: string): string {
+  const date = new Date(iso);
+  const diff = Date.now() - date.getTime();
+  const seconds = Math.floor(diff / 1000);
+  if (seconds < 10) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
 export default function DevicesPage() {
   const [family, setFamily] = useState<Family | null>(null);
   const [deviceName, setDeviceName] = useState("");
@@ -138,29 +152,53 @@ export default function DevicesPage() {
           {family.devices.length === 0 ? (
             <p>No devices paired yet.</p>
           ) : (
-            <ul className="list">
-              {family.devices.map((device) => (
-                <li key={device.id}>
-                  <span>
-                    {device.name}{" "}
-                    <span className="badge badge-green">{device.platform}</span>{" "}
-                    <span className={`badge ${device.is_paired ? "badge-green" : "badge-amber"}`}>
-                      {device.is_paired ? "paired" : "pending"}
-                    </span>
-                  </span>
-                  <span>
-                    <Link href={`/dashboard/devices/${device.id}/policy`}>Policy</Link>
-                    <button
-                      className="button secondary"
-                      style={{ marginLeft: "0.5rem" }}
-                      onClick={() => removeDevice(device.id)}
-                    >
-                      Remove
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <table className="table" style={{ width: "100%" }}>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Platform</th>
+                  <th>Status</th>
+                  <th>Last contact</th>
+                  <th>Last location</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {family.devices.map((device) => (
+                  <tr key={device.id}>
+                    <td>{device.name}</td>
+                    <td>{device.platform}</td>
+                    <td>
+                      <span className={`badge ${device.is_paired ? "badge-green" : "badge-amber"}`}>
+                        {device.is_paired ? "paired" : "pending"}
+                      </span>
+                    </td>
+                    <td>{device.last_check_in ? formatRelative(device.last_check_in) : "—"}</td>
+                    <td>
+                      {device.last_location ? (
+                        <>
+                          {device.last_location.latitude.toFixed(4)}, {device.last_location.longitude.toFixed(4)}
+                          <br />
+                          <small>{formatRelative(device.last_location.updated_at)}</small>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>
+                      <Link href={`/dashboard/devices/${device.id}/policy`}>Policy</Link>
+                      <button
+                        className="button secondary"
+                        style={{ marginLeft: "0.5rem" }}
+                        onClick={() => removeDevice(device.id)}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       </div>

@@ -82,7 +82,15 @@ export interface Family {
   id: string;
   name: string;
   members: { id: string; user_id: string; role: string; name: string; email: string }[];
-  devices: { id: string; name: string; platform: string; child_user_id?: string; is_paired?: boolean }[];
+  devices: {
+    id: string;
+    name: string;
+    platform: string;
+    child_user_id?: string;
+    is_paired?: boolean;
+    last_check_in?: string;
+    last_location?: { latitude: number; longitude: number; updated_at: string };
+  }[];
 }
 
 export interface Alert {

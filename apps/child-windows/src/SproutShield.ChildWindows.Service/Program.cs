@@ -72,15 +72,17 @@ public static class Program
         });
         builder.Services.AddSingleton<ILocationProvider>(sp =>
         {
-            var windowsLogger = sp.GetRequiredService<ILogger<WindowsLocationProvider>>();
-            var windows = new WindowsLocationProvider(windowsLogger);
-            if (windows.IsAvailable)
-                return windows;
+            var providers = new List<ILocationProvider>();
 
+            var windowsLogger = sp.GetRequiredService<ILogger<WindowsLocationProvider>>();
+            providers.Add(new WindowsLocationProvider(windowsLogger));
+
+            var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient();
             var ipLogger = sp.GetRequiredService<ILogger<IpLocationProvider>>();
-            return sp.GetRequiredService<IHttpClientFactory>().CreateClient() is { } httpClient
-                ? new IpLocationProvider(httpClient, ipLogger)
-                : throw new InvalidOperationException("No location provider available.");
+            providers.Add(new IpLocationProvider(httpClient, ipLogger));
+
+            var chainLogger = sp.GetService<ILogger<LocationProviderChain>>();
+            return new LocationProviderChain(providers, chainLogger);
         });
 
         builder.Services.AddHostedService<AgentWorker>();
