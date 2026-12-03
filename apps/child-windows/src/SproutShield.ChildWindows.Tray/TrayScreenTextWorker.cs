@@ -28,8 +28,8 @@ public sealed class TrayScreenTextWorker : IDisposable
     private readonly ILogger<TrayScreenTextWorker>? _logger;
     private readonly DispatcherTimer _timer;
     private readonly RollingTextWindow _rollingWindow = new();
+    private readonly Dictionary<string, string> _lastFingerprints = new(StringComparer.OrdinalIgnoreCase);
 
-    private string _lastFingerprint = string.Empty;
     private int _ticksUntilPolicySync;
     private Policy _policy = new();
     private bool _isTickRunning;
@@ -100,64 +100,70 @@ public sealed class TrayScreenTextWorker : IDisposable
                 return;
             }
 
-            var snapshot = await _textSource.CaptureAsync();
+            var snapshots = await _textSource.CaptureVisibleAsync();
 
-            if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Text))
+            if (snapshots.Count == 0)
             {
                 _debugLog.Log("(none)", string.Empty, null, null, null, null, false, "No text captured");
                 return;
             }
 
-            // Don't scan the tray app's own UI — it creates noise from the analysis/pairing text.
-            if (string.Equals(snapshot.Source, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
+            foreach (var snapshot in snapshots)
             {
-                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Ignored own UI");
-                return;
-            }
+                if (string.IsNullOrWhiteSpace(snapshot.Text))
+                    continue;
 
-            if (!_policy.ShouldScanSource(snapshot.Source))
-            {
-                _debugLog.Log(snapshot.Source, string.Empty, null, null, null, null, false, "Source excluded by policy scan mode");
-                return;
-            }
+                // Don't scan the tray app's own UI — it creates noise from the analysis/pairing text.
+                if (string.Equals(snapshot.Source, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
+                {
+                    _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Ignored own UI");
+                    continue;
+                }
 
-            var windowResult = _rollingWindow.Append(snapshot.Source, snapshot.Text, ml.MaxTextLength);
-            if (!windowResult.HasNewContent || string.IsNullOrWhiteSpace(windowResult.WindowText))
-            {
-                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "No new text in rolling window");
-                return;
-            }
+                if (!_policy.ShouldScanSource(snapshot.Source))
+                {
+                    _debugLog.Log(snapshot.Source, string.Empty, null, null, null, null, false, "Source excluded by policy scan mode");
+                    continue;
+                }
 
-            var fingerprint = Fingerprint(windowResult.WindowText);
-            if (fingerprint == _lastFingerprint)
-            {
-                _debugLog.Log(snapshot.Source, windowResult.WindowText, null, null, null, null, false, "Duplicate fingerprint");
-                return;
-            }
-            _lastFingerprint = fingerprint;
+                var windowResult = _rollingWindow.Append(snapshot.Source, snapshot.Text, ml.MaxTextLength);
+                if (!windowResult.HasNewContent || string.IsNullOrWhiteSpace(windowResult.WindowText))
+                {
+                    _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "No new text in rolling window");
+                    continue;
+                }
 
-            var result = await Task.Run(() => _analyzer.Analyze(windowResult.WindowText));
-            if (result is null)
-            {
-                _debugLog.Log(snapshot.Source, windowResult.WindowText, null, "none", null, null, false, "No risk detected");
-                return;
-            }
+                var fingerprint = Fingerprint(windowResult.WindowText);
+                if (_lastFingerprints.TryGetValue(snapshot.Source, out var previousFp) && fingerprint == previousFp)
+                {
+                    _debugLog.Log(snapshot.Source, windowResult.WindowText, null, null, null, null, false, "Duplicate fingerprint");
+                    continue;
+                }
+                _lastFingerprints[snapshot.Source] = fingerprint;
 
-            if (result.Severity is not ("high" or "review"))
-            {
-                _debugLog.Log(snapshot.Source, windowResult.WindowText, result.Category, result.Severity, result.Confidence, result.Ms, false, "Below alert threshold");
-                return;
-            }
+                var result = await Task.Run(() => _analyzer.Analyze(windowResult.WindowText));
+                if (result is null)
+                {
+                    _debugLog.Log(snapshot.Source, windowResult.WindowText, null, "none", null, null, false, "No risk detected");
+                    continue;
+                }
 
-            await _alertReporter.ReportAsync(new AlertPayload
-            {
-                Category = result.Category,
-                Severity = result.Severity,
-                Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
-                Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}",
-                Confidence = result.Confidence,
-            });
-            _debugLog.Log(snapshot.Source, windowResult.WindowText, result.Category, result.Severity, result.Confidence, result.Ms, true, $"Alert sent; fingerprint={fingerprint}");
+                if (result.Severity is not ("high" or "review"))
+                {
+                    _debugLog.Log(snapshot.Source, windowResult.WindowText, result.Category, result.Severity, result.Confidence, result.Ms, false, "Below alert threshold");
+                    continue;
+                }
+
+                await _alertReporter.ReportAsync(new AlertPayload
+                {
+                    Category = result.Category,
+                    Severity = result.Severity,
+                    Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
+                    Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}",
+                    Confidence = result.Confidence,
+                });
+                _debugLog.Log(snapshot.Source, windowResult.WindowText, result.Category, result.Severity, result.Confidence, result.Ms, true, $"Alert sent; fingerprint={fingerprint}");
+            }
         }
         catch (Exception ex)
         {
@@ -250,7 +256,10 @@ public sealed class TrayScreenTextWorker : IDisposable
                 _timer.Interval = interval;
 
             if (_textSource is UiAutomationTextSource uiSource)
+            {
                 uiSource.MaxTextLength = policy.MlSettings.MaxTextLength;
+                uiSource.ExtraBackgroundSources = policy.MlSettings.ScanPackages;
+            }
 
             if (_analyzer is not null)
                 _analyzer.MinRisk = policy.MlSettings.RiskThreshold;

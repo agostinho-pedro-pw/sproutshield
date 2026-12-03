@@ -98,4 +98,14 @@ public class LighthouseTests
 
         Assert.Equal("Hello world\nSecond l", sb.ToString());
     }
+
+    [Fact]
+    public void UiAutomationTextSource_ShouldScanBackgroundProcess_Matches_Chat_Browsers_And_Policy()
+    {
+        Assert.True(UiAutomationTextSource.ShouldScanBackgroundProcess("discord"));
+        Assert.True(UiAutomationTextSource.ShouldScanBackgroundProcess("chrome"));
+        Assert.False(UiAutomationTextSource.ShouldScanBackgroundProcess("notepad"));
+        Assert.False(UiAutomationTextSource.ShouldScanBackgroundProcess("SproutShield.ChildWindows.Tray"));
+        Assert.True(UiAutomationTextSource.ShouldScanBackgroundProcess("customchat", new[] { "customchat" }));
+    }
 }

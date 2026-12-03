@@ -16,4 +16,10 @@ public sealed class TextSnapshot
 public interface IScreenTextSource
 {
     Task<TextSnapshot?> CaptureAsync(CancellationToken cancellationToken = default);
+
+    async Task<IReadOnlyList<TextSnapshot>> CaptureVisibleAsync(CancellationToken cancellationToken = default)
+    {
+        var single = await CaptureAsync(cancellationToken);
+        return single is null ? Array.Empty<TextSnapshot>() : new[] { single };
+    }
 }

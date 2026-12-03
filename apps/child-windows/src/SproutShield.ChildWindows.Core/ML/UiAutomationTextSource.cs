@@ -14,6 +14,27 @@ public sealed class UiAutomationTextSource : IScreenTextSource
 {
     private const int MaxTreeDepth = 15;
     private const int MaxVisitedElements = 500;
+    private const int MaxBackgroundWindows = 3;
+    private const int MinWindowWidth = 150;
+    private const int MinWindowHeight = 100;
+
+    private static readonly HashSet<string> DefaultBackgroundProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "discord",
+        "whatsapp",
+        "teams",
+        "ms-teams",
+        "slack",
+        "telegram",
+        "signal",
+        "messenger",
+        "chrome",
+        "msedge",
+        "firefox",
+        "brave",
+        "opera",
+        "arc",
+    };
 
     private static readonly HashSet<ControlType> IgnoredControlTypes = new()
     {
@@ -28,11 +49,18 @@ public sealed class UiAutomationTextSource : IScreenTextSource
     };
 
     private int _maxTextLength = 2000;
+    private volatile IReadOnlyCollection<string> _extraBackgroundSources = Array.Empty<string>();
 
     public int MaxTextLength
     {
         get => _maxTextLength;
         set => _maxTextLength = Math.Clamp(value, 100, 16000);
+    }
+
+    public IReadOnlyCollection<string> ExtraBackgroundSources
+    {
+        get => _extraBackgroundSources;
+        set => _extraBackgroundSources = value ?? Array.Empty<string>();
     }
 
     public Task<TextSnapshot?> CaptureAsync(CancellationToken cancellationToken = default)
@@ -42,58 +70,187 @@ public sealed class UiAutomationTextSource : IScreenTextSource
 
         var maxLength = _maxTextLength;
 
-        return Task.Run(() =>
+        return Task.Run(() => CaptureForegroundInternal(maxLength, cancellationToken), cancellationToken);
+    }
+
+    public Task<IReadOnlyList<TextSnapshot>> CaptureVisibleAsync(CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsWindows())
+            return Task.FromResult<IReadOnlyList<TextSnapshot>>(Array.Empty<TextSnapshot>());
+
+        var maxLength = _maxTextLength;
+        var extraSources = _extraBackgroundSources;
+
+        return Task.Run<IReadOnlyList<TextSnapshot>>(() =>
         {
-            try
+            var results = new List<TextSnapshot>();
+            var foregroundHwnd = GetForegroundWindow();
+
+            var fgSnapshot = CaptureForegroundInternal(maxLength, cancellationToken);
+            if (fgSnapshot is not null)
+                results.Add(fgSnapshot);
+
+            var backgroundWindows = EnumerateVisibleBackgroundWindows(foregroundHwnd, extraSources, MaxBackgroundWindows);
+            foreach (var (hwnd, processName) in backgroundWindows)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                    break;
 
-                var (root, processId) = GetCaptureRoot();
-                if (root is null)
-                    return null;
-
-                var processName = ResolveProcessName(processId);
-                var sb = new StringBuilder();
-                var seenLines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var visited = 0;
-
-                CollectText(root, sb, seenLines, maxLength, depth: 0, ref visited, cancellationToken);
-
-                // Ensure the focused element (e.g., an active chat compose box) is also captured
-                // even if the foreground window hit the depth or element cap before reaching it.
-                if (sb.Length < maxLength && !cancellationToken.IsCancellationRequested)
-                {
-                    try
-                    {
-                        var focused = AutomationElement.FocusedElement;
-                        if (focused is not null && focused.Current.ProcessId == processId)
-                            ExtractElementText(focused, sb, seenLines, maxLength);
-                    }
-                    catch
-                    {
-                        // Ignore transient UI Automation focus errors.
-                    }
-                }
-
-                var text = sb.ToString().Trim();
-                if (string.IsNullOrWhiteSpace(text))
-                    return null;
-
-                return new TextSnapshot
-                {
-                    Source = processName,
-                    Text = text,
-                };
+                var snapshot = CaptureWindowByHandle(hwnd, processName, maxLength, cancellationToken);
+                if (snapshot is not null)
+                    results.Add(snapshot);
             }
-            catch (OperationCanceledException)
-            {
-                return null;
-            }
-            catch
-            {
-                return null;
-            }
+
+            return results;
         }, cancellationToken);
+    }
+
+    internal static bool ShouldScanBackgroundProcess(string processName, IReadOnlyCollection<string>? extraSources = null)
+    {
+        if (string.IsNullOrWhiteSpace(processName))
+            return false;
+
+        if (string.Equals(processName, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (DefaultBackgroundProcesses.Contains(processName))
+            return true;
+
+        if (extraSources is not null && extraSources.Contains(processName, StringComparer.OrdinalIgnoreCase))
+            return true;
+
+        return false;
+    }
+
+    private static TextSnapshot? CaptureForegroundInternal(int maxLength, CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var (root, processId) = GetCaptureRoot();
+            if (root is null)
+                return null;
+
+            var processName = ResolveProcessName(processId);
+            var sb = new StringBuilder();
+            var seenLines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var visited = 0;
+
+            CollectText(root, sb, seenLines, maxLength, depth: 0, ref visited, cancellationToken);
+
+            // Ensure the focused element (e.g., an active chat compose box) is also captured
+            // even if the foreground window hit the depth or element cap before reaching it.
+            if (sb.Length < maxLength && !cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    var focused = AutomationElement.FocusedElement;
+                    if (focused is not null && focused.Current.ProcessId == processId)
+                        ExtractElementText(focused, sb, seenLines, maxLength);
+                }
+                catch
+                {
+                    // Ignore transient UI Automation focus errors.
+                }
+            }
+
+            var text = sb.ToString().Trim();
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+
+            return new TextSnapshot
+            {
+                Source = processName,
+                Text = text,
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static TextSnapshot? CaptureWindowByHandle(
+        IntPtr hwnd,
+        string processName,
+        int maxLength,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var root = AutomationElement.FromHandle(hwnd);
+            if (root is null)
+                return null;
+
+            var sb = new StringBuilder();
+            var seenLines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var visited = 0;
+
+            CollectText(root, sb, seenLines, maxLength, depth: 0, ref visited, cancellationToken);
+
+            var text = sb.ToString().Trim();
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+
+            return new TextSnapshot
+            {
+                Source = processName,
+                Text = text,
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static List<(IntPtr Hwnd, string ProcessName)> EnumerateVisibleBackgroundWindows(
+        IntPtr foregroundHwnd,
+        IReadOnlyCollection<string> extraSources,
+        int maxCount)
+    {
+        var candidates = new List<(IntPtr Hwnd, string ProcessName)>();
+        var seenProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        _ = EnumWindows((hwnd, lParam) =>
+        {
+            if (candidates.Count >= maxCount)
+                return false;
+
+            if (hwnd == IntPtr.Zero || hwnd == foregroundHwnd)
+                return true;
+
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd))
+                return true;
+
+            if (!GetWindowRect(hwnd, out var rect))
+                return true;
+
+            if ((rect.Right - rect.Left) < MinWindowWidth || (rect.Bottom - rect.Top) < MinWindowHeight)
+                return true;
+
+            _ = GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == 0)
+                return true;
+
+            var processName = ResolveProcessName((int)pid);
+            if (!ShouldScanBackgroundProcess(processName, extraSources))
+                return true;
+
+            // Limit to one visible window per background app per tick to stay lightweight.
+            if (seenProcesses.Add(processName))
+                candidates.Add((hwnd, processName));
+
+            return true;
+        }, IntPtr.Zero);
+
+        return candidates;
     }
 
     private static (AutomationElement? Root, int ProcessId) GetCaptureRoot()
@@ -291,8 +448,31 @@ public sealed class UiAutomationTextSource : IScreenTextSource
         }
     }
 
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
