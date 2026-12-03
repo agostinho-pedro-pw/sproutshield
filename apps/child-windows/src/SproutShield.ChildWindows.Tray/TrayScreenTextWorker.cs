@@ -52,6 +52,10 @@ public sealed class TrayScreenTextWorker : IDisposable
             if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Text))
                 return;
 
+            // Don't scan the tray app's own UI — it creates noise from the analysis/pairing text.
+            if (string.Equals(snapshot.Source, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
+                return;
+
             var fingerprint = Fingerprint(snapshot.Text);
             if (fingerprint == _lastFingerprint)
                 return;
