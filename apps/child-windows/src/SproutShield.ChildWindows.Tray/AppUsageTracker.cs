@@ -25,6 +25,7 @@ public sealed class AppUsageTracker : IDisposable
     private string _currentProcessName = string.Empty;
     private string? _currentWindowTitle;
     private DateTime _currentSessionStart;
+    private int _currentSessionDurationSeconds;
     private DateTime _lastSample;
 
     public AppUsageTracker(
@@ -55,6 +56,7 @@ public sealed class AppUsageTracker : IDisposable
         _flushTimer.Start();
         _lastSample = DateTime.UtcNow;
         _currentSessionStart = _lastSample;
+        _currentSessionDurationSeconds = 0;
     }
 
     private void OnSample()
@@ -75,24 +77,31 @@ public sealed class AppUsageTracker : IDisposable
                 processName = string.Empty;
             }
 
+            // The elapsed time since the last sample was spent on the currently active app.
+            if (!string.IsNullOrWhiteSpace(_currentProcessName) && sampleDuration > 0)
+            {
+                _currentSessionDurationSeconds += sampleDuration;
+            }
+
             if (processName == _currentProcessName)
                 return;
 
             // Finalize previous session.
-            if (!string.IsNullOrWhiteSpace(_currentProcessName) && sampleDuration > 0)
+            if (!string.IsNullOrWhiteSpace(_currentProcessName) && _currentSessionDurationSeconds > 0)
             {
                 _pending.Add(new AppUsageEntry
                 {
                     ProcessName = _currentProcessName,
                     WindowTitle = _currentWindowTitle,
                     StartedAt = _currentSessionStart,
-                    DurationSeconds = sampleDuration,
+                    DurationSeconds = _currentSessionDurationSeconds,
                 });
             }
 
             _currentProcessName = processName;
             _currentWindowTitle = windowTitle;
             _currentSessionStart = now;
+            _currentSessionDurationSeconds = 0;
         }
         catch (Exception ex)
         {
@@ -111,11 +120,29 @@ public sealed class AppUsageTracker : IDisposable
             List<AppUsageEntry> batch;
             lock (_pending)
             {
-                if (_pending.Count == 0)
+                if (_pending.Count == 0 && string.IsNullOrWhiteSpace(_currentProcessName))
                     return;
+
                 batch = _pending.ToList();
                 _pending.Clear();
             }
+
+            // Flush the currently active session so the dashboard updates in real time.
+            if (!string.IsNullOrWhiteSpace(_currentProcessName) && _currentSessionDurationSeconds > 0)
+            {
+                batch.Add(new AppUsageEntry
+                {
+                    ProcessName = _currentProcessName,
+                    WindowTitle = _currentWindowTitle,
+                    StartedAt = _currentSessionStart,
+                    DurationSeconds = _currentSessionDurationSeconds,
+                });
+                _currentSessionStart = DateTime.UtcNow;
+                _currentSessionDurationSeconds = 0;
+            }
+
+            if (batch.Count == 0)
+                return;
 
             _apiClient.SetAccessToken(credentials.AccessToken);
             var ok = await _apiClient.PostUsageAsync(credentials.DeviceId, batch);

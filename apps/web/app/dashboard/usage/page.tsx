@@ -26,11 +26,15 @@ type Range = "today" | "yesterday" | "week" | "month";
 type Tab = "overview" | "details";
 
 function formatDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return "0m";
+  if (totalSeconds <= 0) return "0s";
+  if (totalSeconds < 60) return `${totalSeconds}s`;
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  const seconds = totalSeconds % 60;
+  if (hours > 0) {
+    return seconds > 0 ? `${hours}h ${minutes}m ${seconds}s` : `${hours}h ${minutes}m`;
+  }
+  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
 }
 
 function rangeDates(range: Range) {
