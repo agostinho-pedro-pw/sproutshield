@@ -111,13 +111,13 @@ public sealed class AppUsageTracker : IDisposable
 
     private async Task FlushAsync()
     {
+        List<AppUsageEntry> batch = new();
         try
         {
             var credentials = await _credentialStore.LoadAsync();
             if (credentials is null)
                 return;
 
-            List<AppUsageEntry> batch;
             lock (_pending)
             {
                 if (_pending.Count == 0 && string.IsNullOrWhiteSpace(_currentProcessName))
