@@ -23,12 +23,15 @@ public sealed class AppUsageTracker : IDisposable
     private readonly DispatcherTimer _flushTimer;
     private readonly List<AppUsageEntry> _pending = new();
 
+    private static readonly TimeSpan DefaultIdleTimeout = TimeSpan.FromMinutes(5);
+
     private string _currentProcessName = string.Empty;
     private string? _currentWindowTitle;
     private DateTime _currentSessionStart;
     private int _currentSessionDurationSeconds;
     private DateTime _lastSample;
     private volatile bool _isPaused;
+    private bool _isIdle;
 
     public AppUsageTracker(
         ISproutShieldApiClient apiClient,
@@ -126,6 +129,27 @@ public sealed class AppUsageTracker : IDisposable
         try
         {
             var now = DateTime.UtcNow;
+
+            if (GetIdleDuration() >= DefaultIdleTimeout)
+            {
+                if (!_isIdle)
+                {
+                    FinalizeCurrentSession();
+                    _isIdle = true;
+                }
+                _lastSample = now;
+                return;
+            }
+
+            if (_isIdle)
+            {
+                // Activity resumed after idle period — start fresh so idle time is not counted.
+                _isIdle = false;
+                _lastSample = now;
+                _currentSessionStart = now;
+                _currentSessionDurationSeconds = 0;
+            }
+
             var sampleDuration = (int)(now - _lastSample).TotalSeconds;
             _lastSample = now;
 
@@ -148,17 +172,7 @@ public sealed class AppUsageTracker : IDisposable
             if (processName == _currentProcessName)
                 return;
 
-            // Finalize previous session.
-            if (!string.IsNullOrWhiteSpace(_currentProcessName) && _currentSessionDurationSeconds > 0)
-            {
-                _pending.Add(new AppUsageEntry
-                {
-                    ProcessName = _currentProcessName,
-                    WindowTitle = _currentWindowTitle,
-                    StartedAt = _currentSessionStart,
-                    DurationSeconds = _currentSessionDurationSeconds,
-                });
-            }
+            FinalizeCurrentSession();
 
             _currentProcessName = processName;
             _currentWindowTitle = windowTitle;
@@ -169,6 +183,27 @@ public sealed class AppUsageTracker : IDisposable
         {
             _logger?.LogWarning(ex, "App usage sample failed");
         }
+    }
+
+    private void FinalizeCurrentSession()
+    {
+        if (!string.IsNullOrWhiteSpace(_currentProcessName) && _currentSessionDurationSeconds > 0)
+        {
+            lock (_pending)
+            {
+                _pending.Add(new AppUsageEntry
+                {
+                    ProcessName = _currentProcessName,
+                    WindowTitle = _currentWindowTitle,
+                    StartedAt = _currentSessionStart,
+                    DurationSeconds = _currentSessionDurationSeconds,
+                });
+            }
+        }
+
+        _currentProcessName = string.Empty;
+        _currentWindowTitle = null;
+        _currentSessionDurationSeconds = 0;
     }
 
     private async Task FlushAsync()
@@ -253,6 +288,26 @@ public sealed class AppUsageTracker : IDisposable
             return (string.Empty, null);
         }
     }
+
+    private static TimeSpan GetIdleDuration()
+    {
+        var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+        if (!GetLastInputInfo(ref info))
+            return TimeSpan.Zero;
+
+        var idleMilliseconds = unchecked((uint)Environment.TickCount - info.dwTime);
+        return TimeSpan.FromMilliseconds(idleMilliseconds);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LASTINPUTINFO
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
