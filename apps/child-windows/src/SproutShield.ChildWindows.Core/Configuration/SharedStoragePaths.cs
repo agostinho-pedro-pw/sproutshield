@@ -73,14 +73,15 @@ public static class SharedStoragePaths
         try
         {
 #pragma warning disable CA1416 // Validate platform compatibility
-            var security = Directory.GetAccessControl(path);
+            var directoryInfo = new DirectoryInfo(path);
+            var security = directoryInfo.GetAccessControl();
             security.AddAccessRule(new FileSystemAccessRule(
                 new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
                 FileSystemRights.Modify | FileSystemRights.Synchronize,
                 InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
                 PropagationFlags.None,
                 AccessControlType.Allow));
-            Directory.SetAccessControl(path, security);
+            directoryInfo.SetAccessControl(security);
 #pragma warning restore CA1416
         }
         catch
