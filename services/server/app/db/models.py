@@ -77,6 +77,7 @@ class Device(Base):
     access_token_hash = Column(String, unique=True, index=True, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
+    last_check_in = Column(DateTime, nullable=True)
 
     family = relationship("Family", back_populates="devices")
     policy = relationship("Policy", back_populates="device", uselist=False, cascade="all, delete-orphan")
