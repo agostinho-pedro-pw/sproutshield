@@ -68,14 +68,19 @@ public sealed class ServiceSettingsWriter
 
     private static string? FindAppsettingsPath()
     {
-        // 1. Try to locate the service binary from the registry and derive appsettings.json.
+        // 1. Check alongside the tray executable (Service and Tray share the install folder).
+        var localCandidate = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        if (File.Exists(localCandidate))
+            return localCandidate;
+
+        // 2. Try to locate the service binary from the registry and derive appsettings.json.
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{ServiceName}");
             var imagePath = key?.GetValue("ImagePath") as string;
             if (!string.IsNullOrWhiteSpace(imagePath))
             {
-                var binaryPath = imagePath.Trim('"').Split(' ')[0];
+                var binaryPath = ExtractExecutablePath(imagePath);
                 var directory = Path.GetDirectoryName(binaryPath);
                 if (!string.IsNullOrEmpty(directory))
                 {
@@ -87,13 +92,39 @@ public sealed class ServiceSettingsWriter
         }
         catch
         {
-            // Fall back to default path.
+            // Fall back to default paths.
         }
 
-        // 2. Fallback to default Program Files location.
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var defaultPath = Path.Combine(programFiles, DefaultRelativePath);
-        return File.Exists(defaultPath) ? defaultPath : null;
+        // 3. Fallback to Program Files and Program Files (x86) locations.
+        foreach (var specialFolder in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
+        {
+            var baseDir = Environment.GetFolderPath(specialFolder);
+            if (string.IsNullOrEmpty(baseDir))
+                continue;
+            var candidate = Path.Combine(baseDir, DefaultRelativePath);
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        return null;
+    }
+
+    internal static string ExtractExecutablePath(string imagePath)
+    {
+        var trimmed = imagePath.Trim();
+        if (trimmed.StartsWith('"'))
+        {
+            var endQuote = trimmed.IndexOf('"', 1);
+            if (endQuote > 1)
+                return trimmed[1..endQuote];
+            return trimmed.Trim('"');
+        }
+
+        var exeIdx = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        if (exeIdx > 0)
+            return trimmed[..(exeIdx + 4)];
+
+        return trimmed.Split(' ')[0];
     }
 
     private static void StopService()
