@@ -82,6 +82,7 @@ class Device(Base):
     policy = relationship("Policy", back_populates="device", uselist=False, cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="device", cascade="all, delete-orphan")
     locations = relationship("Location", back_populates="device", cascade="all, delete-orphan")
+    app_usage = relationship("AppUsage", back_populates="device", cascade="all, delete-orphan")
 
 
 class Policy(Base):
@@ -128,3 +129,17 @@ class Location(Base):
     timestamp = Column(DateTime, default=utc_now, nullable=False)
 
     device = relationship("Device", back_populates="locations")
+
+
+class AppUsage(Base):
+    __tablename__ = "app_usage"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    device_id = Column(String, ForeignKey("devices.id"), nullable=False)
+    process_name = Column(String, nullable=False)
+    window_title = Column(String, nullable=True)
+    started_at = Column(DateTime, nullable=False)
+    duration_seconds = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+
+    device = relationship("Device", back_populates="app_usage")

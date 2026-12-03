@@ -187,6 +187,8 @@ export default function DevicesPage() {
                     </td>
                     <td>
                       <Link href={`/dashboard/devices/${device.id}/policy`}>Policy</Link>
+                      {" | "}
+                      <Link href={`/dashboard/devices/${device.id}/usage`}>Usage</Link>
                       <button
                         className="button secondary"
                         style={{ marginLeft: "0.5rem" }}

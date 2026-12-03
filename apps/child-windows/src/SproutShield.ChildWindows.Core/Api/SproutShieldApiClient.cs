@@ -105,6 +105,23 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         return true;
     }
 
+    public async Task<bool> PostUsageAsync(string deviceId, IReadOnlyList<AppUsageEntry> entries, CancellationToken cancellationToken = default)
+    {
+        var response = await SendAuthorizedAsync(
+            HttpMethod.Post,
+            $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/usage",
+            entries,
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("App usage ingestion failed: {StatusCode} {Reason}", (int)response.StatusCode, response.ReasonPhrase);
+            return false;
+        }
+
+        return true;
+    }
+
     public async Task<AlertResponse?> PostAlertAsync(string deviceId, AlertPayload alert, CancellationToken cancellationToken = default)
     {
         var response = await SendAuthorizedAsync(

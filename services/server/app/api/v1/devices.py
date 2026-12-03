@@ -9,7 +9,7 @@ from app.api.deps import get_current_device, get_current_user, get_db
 from app.core.security import create_access_token, get_password_hash
 from app.crud import get_family
 from app.db.models import Device, User, utc_now
-from app.schemas import AlertPayload, Policy
+from app.schemas import AlertPayload, AppUsageAggregate, AppUsagePayload, Policy
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -266,3 +266,113 @@ def delete_device(
     db.delete(device)
     db.commit()
     return None
+
+
+@router.post("/{device_id}/usage", status_code=status.HTTP_201_CREATED)
+def ingest_app_usage(
+    device_id: str,
+    payload: AppUsagePayload,
+    device: Device = Depends(get_current_device),
+    db: Session = Depends(get_db),
+):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    from app.db.models import AppUsage
+
+    for entry in payload.entries:
+        usage = AppUsage(
+            device_id=device.id,
+            process_name=entry.process_name,
+            window_title=entry.window_title,
+            started_at=entry.started_at,
+            duration_seconds=entry.duration_seconds,
+        )
+        db.add(usage)
+
+    db.commit()
+    return {"received": True, "count": len(payload.entries)}
+
+
+@router.get("/{device_id}/usage", response_model=list[AppUsageAggregate])
+def get_app_usage(
+    device_id: str,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+    device: Device = Depends(get_current_device),
+    db: Session = Depends(get_db),
+):
+    if device.id != device_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    from sqlalchemy import func
+
+    from app.db.models import AppUsage
+
+    query = db.query(AppUsage).filter(AppUsage.device_id == device.id)
+    if from_date:
+        query = query.filter(AppUsage.started_at >= from_date)
+    if to_date:
+        query = query.filter(AppUsage.started_at <= to_date)
+
+    rows = (
+        query.group_by(AppUsage.process_name)
+        .order_by(func.sum(AppUsage.duration_seconds).desc())
+        .with_entities(
+            AppUsage.process_name,
+            func.coalesce(func.sum(AppUsage.duration_seconds), 0).label("total_seconds"),
+            func.count(AppUsage.id).label("sessions"),
+        )
+        .all()
+    )
+
+    return [
+        AppUsageAggregate(process_name=r.process_name, total_seconds=int(r.total_seconds), sessions=int(r.sessions))
+        for r in rows
+    ]
+
+
+@router.get("/{device_id}/usage/parent", response_model=list[AppUsageAggregate])
+def get_app_usage_as_parent(
+    device_id: str,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+
+    family = get_family(db, device.family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    from sqlalchemy import func
+
+    from app.db.models import AppUsage
+
+    query = db.query(AppUsage).filter(AppUsage.device_id == device.id)
+    if from_date:
+        query = query.filter(AppUsage.started_at >= from_date)
+    if to_date:
+        query = query.filter(AppUsage.started_at <= to_date)
+
+    rows = (
+        query.group_by(AppUsage.process_name)
+        .order_by(func.sum(AppUsage.duration_seconds).desc())
+        .with_entities(
+            AppUsage.process_name,
+            func.coalesce(func.sum(AppUsage.duration_seconds), 0).label("total_seconds"),
+            func.count(AppUsage.id).label("sessions"),
+        )
+        .all()
+    )
+
+    return [
+        AppUsageAggregate(process_name=r.process_name, total_seconds=int(r.total_seconds), sessions=int(r.sessions))
+        for r in rows
+    ]

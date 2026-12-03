@@ -1,0 +1,178 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Threading;
+using Microsoft.Extensions.Logging;
+using SproutShield.ChildWindows.Core.Api;
+using SproutShield.ChildWindows.Core.Models;
+using SproutShield.ChildWindows.Core.Security;
+
+namespace SproutShield.ChildWindows.Tray;
+
+/// <summary>
+/// Tracks the active foreground application and reports usage sessions to the backend.
+/// Runs on the WPF dispatcher thread.
+/// </summary>
+public sealed class AppUsageTracker : IDisposable
+{
+    private readonly ISproutShieldApiClient _apiClient;
+    private readonly ICredentialStore _credentialStore;
+    private readonly ILogger<AppUsageTracker>? _logger;
+    private readonly DispatcherTimer _sampleTimer;
+    private readonly DispatcherTimer _flushTimer;
+    private readonly List<AppUsageEntry> _pending = new();
+
+    private string _currentProcessName = string.Empty;
+    private string? _currentWindowTitle;
+    private DateTime _currentSessionStart;
+    private DateTime _lastSample;
+
+    public AppUsageTracker(
+        ISproutShieldApiClient apiClient,
+        ICredentialStore credentialStore,
+        ILogger<AppUsageTracker>? logger = null)
+    {
+        _apiClient = apiClient;
+        _credentialStore = credentialStore;
+        _logger = logger;
+
+        _sampleTimer = new DispatcherTimer(
+            TimeSpan.FromSeconds(5),
+            DispatcherPriority.Background,
+            (_, _) => OnSample(),
+            Dispatcher.CurrentDispatcher);
+
+        _flushTimer = new DispatcherTimer(
+            TimeSpan.FromSeconds(60),
+            DispatcherPriority.Background,
+            async (_, _) => await FlushAsync(),
+            Dispatcher.CurrentDispatcher);
+    }
+
+    public void Start()
+    {
+        _sampleTimer.Start();
+        _flushTimer.Start();
+        _lastSample = DateTime.UtcNow;
+        _currentSessionStart = _lastSample;
+    }
+
+    private void OnSample()
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            var sampleDuration = (int)(now - _lastSample).TotalSeconds;
+            _lastSample = now;
+
+            var (processName, windowTitle) = GetForegroundProcessInfo();
+            if (string.IsNullOrWhiteSpace(processName))
+                return;
+
+            // Ignore the tray app itself.
+            if (string.Equals(processName, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
+            {
+                processName = string.Empty;
+            }
+
+            if (processName == _currentProcessName)
+                return;
+
+            // Finalize previous session.
+            if (!string.IsNullOrWhiteSpace(_currentProcessName) && sampleDuration > 0)
+            {
+                _pending.Add(new AppUsageEntry
+                {
+                    ProcessName = _currentProcessName,
+                    WindowTitle = _currentWindowTitle,
+                    StartedAt = _currentSessionStart,
+                    DurationSeconds = sampleDuration,
+                });
+            }
+
+            _currentProcessName = processName;
+            _currentWindowTitle = windowTitle;
+            _currentSessionStart = now;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "App usage sample failed");
+        }
+    }
+
+    private async Task FlushAsync()
+    {
+        try
+        {
+            var credentials = await _credentialStore.LoadAsync();
+            if (credentials is null)
+                return;
+
+            List<AppUsageEntry> batch;
+            lock (_pending)
+            {
+                if (_pending.Count == 0)
+                    return;
+                batch = _pending.ToList();
+                _pending.Clear();
+            }
+
+            _apiClient.SetAccessToken(credentials.AccessToken);
+            var ok = await _apiClient.PostUsageAsync(credentials.DeviceId, batch);
+            if (!ok)
+            {
+                _logger?.LogWarning("App usage flush rejected; re-queueing {Count} entries", batch.Count);
+                lock (_pending)
+                {
+                    _pending.InsertRange(0, batch);
+                }
+            }
+            else
+            {
+                _logger?.LogInformation("Flushed {Count} app usage entries", batch.Count);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "App usage flush failed");
+        }
+    }
+
+    private static (string ProcessName, string? WindowTitle) GetForegroundProcessInfo()
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero)
+            return (string.Empty, null);
+
+        _ = GetWindowThreadProcessId(hwnd, out var processId);
+        if (processId == 0)
+            return (string.Empty, null);
+
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            var title = new StringBuilder(256);
+            _ = GetWindowText(hwnd, title, title.Capacity);
+            return (process.ProcessName, title.ToString());
+        }
+        catch
+        {
+            return (string.Empty, null);
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+    public void Dispose()
+    {
+        _sampleTimer.Stop();
+        _flushTimer.Stop();
+    }
+}

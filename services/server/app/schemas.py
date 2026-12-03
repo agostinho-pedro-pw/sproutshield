@@ -92,3 +92,20 @@ class AlertOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AppUsageEntry(BaseModel):
+    process_name: str = Field(..., min_length=1)
+    window_title: str | None = None
+    started_at: datetime
+    duration_seconds: int = Field(..., ge=0)
+
+
+class AppUsagePayload(BaseModel):
+    entries: list[AppUsageEntry] = []
+
+
+class AppUsageAggregate(BaseModel):
+    process_name: str
+    total_seconds: int
+    sessions: int

@@ -66,6 +66,12 @@ export const api = {
     fetchJson(`/api/v1/devices/${id}/policy`, { method: "PUT", body: JSON.stringify(policy) }),
   getDeviceLocation: (id: string) => fetchJson(`/api/v1/devices/${id}/location`),
   deleteDevice: (id: string) => fetchJson(`/api/v1/devices/${id}`, { method: "DELETE" }),
+  getDeviceUsage: (id: string, fromDate?: string, toDate?: string) => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from_date", fromDate);
+    if (toDate) params.set("to_date", toDate);
+    return fetchJson(`/api/v1/devices/${id}/usage/parent?${params.toString()}`);
+  },
 
   // Alerts
   listAlerts: (familyId: string) => fetchJson(`/api/v1/families/${familyId}/alerts`),

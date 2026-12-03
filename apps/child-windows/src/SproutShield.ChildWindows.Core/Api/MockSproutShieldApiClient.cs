@@ -79,4 +79,10 @@ public sealed class MockSproutShieldApiClient : ISproutShieldApiClient
         _logger.LogInformation("Mock alert #{AlertId}: [{Category}] {Summary}", id, alert.Category, alert.Summary);
         return Task.FromResult<AlertResponse?>(new AlertResponse { Id = id.ToString(), Received = true });
     }
+
+    public Task<bool> PostUsageAsync(string deviceId, IReadOnlyList<AppUsageEntry> entries, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Mock usage: {Count} entries for {DeviceId}", entries.Count, deviceId);
+        return Task.FromResult(true);
+    }
 }
