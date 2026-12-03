@@ -14,7 +14,7 @@
     "ag-grid-react": "^32.3.4",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.87.0",
-    "next": "15.0.3",
+    "next": "15.5.29",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-leaflet": "^4.2.1",
@@ -26,7 +26,7 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "eslint": "^9",
-    "eslint-config-next": "15.0.3",
+    "eslint-config-next": "15.5.29",
     "tailwindcss": "^4.0.0-alpha",
     "typescript": "^5"
   }

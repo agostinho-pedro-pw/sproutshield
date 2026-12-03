@@ -197,6 +197,7 @@ export default function AlertsPage() {
       setAlerts(result.items);
       setTotal(result.total);
       setSelectedGroup(null);
+      window.dispatchEvent(new Event("sproutshield:alerts-updated"));
     } catch (err: any) {
       setError(err.message);
     } finally {

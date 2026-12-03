@@ -20,7 +20,13 @@ namespace SproutShield.ChildWindows.Tray;
 
 public partial class App : Application
 {
+    private const string SingleInstanceMutexName = @"Local\SproutShield.ChildWindows.Tray.SingleInstance";
+    private const string ShowSettingsEventName = @"Local\SproutShield.ChildWindows.Tray.ShowSettings";
+
     private NotifyIcon? _notifyIcon;
+    private Mutex? _singleInstanceMutex;
+    private EventWaitHandle? _showSettingsEvent;
+    private CancellationTokenSource? _signalCts;
 
     public static IServiceProvider Services { get; private set; } = default!;
     public static bool IsDebugMode { get; private set; }
@@ -32,6 +38,44 @@ public partial class App : Application
         IsDebugMode = e.Args.Any(a => string.Equals(a, "--debug", StringComparison.OrdinalIgnoreCase));
         IsSetupMode = e.Args.Any(a => string.Equals(a, "--setup", StringComparison.OrdinalIgnoreCase));
         IsElevated = CheckIsElevated();
+
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
+        if (!createdNew)
+        {
+            if (IsSetupMode || IsDebugMode)
+            {
+                try
+                {
+                    using var existingEvent = EventWaitHandle.OpenExisting(ShowSettingsEventName);
+                    existingEvent.Set();
+                }
+                catch
+                {
+                    // Ignore if primary instance has not created the wait handle yet.
+                }
+            }
+
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+            Shutdown();
+            return;
+        }
+
+        _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
+        _signalCts = new CancellationTokenSource();
+        var ct = _signalCts.Token;
+        _ = Task.Run(() =>
+        {
+            var handles = new WaitHandle[] { _showSettingsEvent, ct.WaitHandle };
+            while (!ct.IsCancellationRequested)
+            {
+                var signaled = WaitHandle.WaitAny(handles);
+                if (signaled == 0)
+                    Dispatcher.Invoke(ShowSettings);
+                else
+                    break;
+            }
+        }, ct);
 
         var services = new ServiceCollection();
 
@@ -160,9 +204,20 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        Services.GetRequiredService<AppUsageTracker>().Dispose();
-        Services.GetRequiredService<TrayScreenTextWorker>().Dispose();
+        _signalCts?.Cancel();
+        _signalCts?.Dispose();
+        _showSettingsEvent?.Dispose();
+        if (Services is not null)
+        {
+            Services.GetRequiredService<AppUsageTracker>().Dispose();
+            Services.GetRequiredService<TrayScreenTextWorker>().Dispose();
+        }
         _notifyIcon?.Dispose();
+        if (_singleInstanceMutex is not null)
+        {
+            try { _singleInstanceMutex.ReleaseMutex(); } catch { }
+            _singleInstanceMutex.Dispose();
+        }
         base.OnExit(e);
     }
 
