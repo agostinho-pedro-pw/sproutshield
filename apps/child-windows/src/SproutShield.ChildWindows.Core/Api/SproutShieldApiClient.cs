@@ -13,6 +13,12 @@ namespace SproutShield.ChildWindows.Core.Api;
 /// </summary>
 public sealed class SproutShieldApiClient : ISproutShieldApiClient
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNameCaseInsensitive = true,
+    };
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<SproutShieldApiClient> _logger;
     private string _baseUrl;
@@ -45,10 +51,10 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
             DeviceName = deviceName,
         };
 
-        var response = await _httpClient.PostAsJsonAsync(MakeUri("/api/v1/devices/pair"), request, cancellationToken);
+        var response = await _httpClient.PostAsJsonAsync(MakeUri("/api/v1/devices/pair"), request, JsonOptions, cancellationToken);
         await ThrowIfErrorAsync(response, cancellationToken);
 
-        var result = await response.Content.ReadFromJsonAsync<PairingResult>(cancellationToken: cancellationToken);
+        var result = await response.Content.ReadFromJsonAsync<PairingResult>(JsonOptions, cancellationToken: cancellationToken);
         if (result is null)
             throw new InvalidOperationException("Backend returned an empty pairing response.");
 
@@ -68,7 +74,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
             return new Policy();
         }
 
-        var policy = await response.Content.ReadFromJsonAsync<Policy>(cancellationToken: cancellationToken);
+        var policy = await response.Content.ReadFromJsonAsync<Policy>(JsonOptions, cancellationToken: cancellationToken);
         return policy ?? new Policy();
     }
 
@@ -136,7 +142,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
             return null;
         }
 
-        return await response.Content.ReadFromJsonAsync<AlertResponse>(cancellationToken: cancellationToken);
+        return await response.Content.ReadFromJsonAsync<AlertResponse>(JsonOptions, cancellationToken: cancellationToken);
     }
 
     private Uri MakeUri(string relativePath)
@@ -176,7 +182,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(method, MakeUri(relativePath));
-        request.Content = JsonContent.Create(body);
+        request.Content = JsonContent.Create(body, options: JsonOptions);
 
         if (!string.IsNullOrEmpty(_accessToken))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
