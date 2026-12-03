@@ -536,7 +536,7 @@ export default function UsagePage() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
+          <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(440px, 1fr))" }}>
             <div className="card">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
                 <h3 style={{ margin: 0 }}>Time by app</h3>
