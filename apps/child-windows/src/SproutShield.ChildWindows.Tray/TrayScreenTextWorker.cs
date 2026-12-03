@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.ML;
 using SproutShield.ChildWindows.Core.Models;
@@ -25,9 +27,14 @@ public sealed class TrayScreenTextWorker : IDisposable
     private readonly ICredentialStore _credentialStore;
     private readonly ILogger<TrayScreenTextWorker>? _logger;
     private readonly DispatcherTimer _timer;
+    private readonly RollingTextWindow _rollingWindow = new();
+
     private string _lastFingerprint = string.Empty;
     private int _ticksUntilPolicySync;
     private Policy _policy = new();
+    private bool _isTickRunning;
+    private volatile bool _isSessionLocked;
+    private volatile bool _isSuspended;
 
     public TrayScreenTextWorker(
         TextRiskAnalyzer? analyzer,
@@ -50,12 +57,19 @@ public sealed class TrayScreenTextWorker : IDisposable
             DispatcherPriority.Background,
             async (_, _) => await OnTickAsync(),
             Dispatcher.CurrentDispatcher);
+
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     public void Start() => _timer.Start();
 
     private async Task OnTickAsync()
     {
+        if (_isTickRunning)
+            return;
+
+        _isTickRunning = true;
         try
         {
             if (_analyzer is null)
@@ -67,9 +81,22 @@ public sealed class TrayScreenTextWorker : IDisposable
                 await SyncPolicyAsync();
             }
 
-            if (!_policy.MlSettings.ScreenTextAnalysisEnabled)
+            var ml = _policy.MlSettings;
+            if (!ml.ScreenTextAnalysisEnabled)
             {
-                _debugLog.Log("(none)", string.Empty, null, null, null, null, false, "Screen text analysis disabled by policy");
+                _debugLog.Log("(policy)", string.Empty, null, null, null, null, false, "Screen text analysis disabled by policy");
+                return;
+            }
+
+            if (ml.PauseWhenScreenOff && (_isSessionLocked || _isSuspended))
+            {
+                _debugLog.Log("(power)", string.Empty, null, null, null, null, false, "Paused while session is locked or suspended");
+                return;
+            }
+
+            if (ml.PauseOnLowBattery && IsLowBattery())
+            {
+                _debugLog.Log("(power)", string.Empty, null, null, null, null, false, "Paused on low battery");
                 return;
             }
 
@@ -81,12 +108,6 @@ public sealed class TrayScreenTextWorker : IDisposable
                 return;
             }
 
-            if (!_policy.ShouldScanSource(snapshot.Source))
-            {
-                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Source excluded by policy scan mode");
-                return;
-            }
-
             // Don't scan the tray app's own UI — it creates noise from the analysis/pairing text.
             if (string.Equals(snapshot.Source, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
             {
@@ -94,24 +115,37 @@ public sealed class TrayScreenTextWorker : IDisposable
                 return;
             }
 
-            var fingerprint = Fingerprint(snapshot.Text);
+            if (!_policy.ShouldScanSource(snapshot.Source))
+            {
+                _debugLog.Log(snapshot.Source, string.Empty, null, null, null, null, false, "Source excluded by policy scan mode");
+                return;
+            }
+
+            var windowResult = _rollingWindow.Append(snapshot.Source, snapshot.Text, ml.MaxTextLength);
+            if (!windowResult.HasNewContent || string.IsNullOrWhiteSpace(windowResult.WindowText))
+            {
+                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "No new text in rolling window");
+                return;
+            }
+
+            var fingerprint = Fingerprint(windowResult.WindowText);
             if (fingerprint == _lastFingerprint)
             {
-                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Duplicate fingerprint");
+                _debugLog.Log(snapshot.Source, windowResult.WindowText, null, null, null, null, false, "Duplicate fingerprint");
                 return;
             }
             _lastFingerprint = fingerprint;
 
-            var result = await Task.Run(() => _analyzer.Analyze(snapshot.Text));
+            var result = await Task.Run(() => _analyzer.Analyze(windowResult.WindowText));
             if (result is null)
             {
-                _debugLog.Log(snapshot.Source, snapshot.Text, null, "none", null, null, false, "No risk detected");
+                _debugLog.Log(snapshot.Source, windowResult.WindowText, null, "none", null, null, false, "No risk detected");
                 return;
             }
 
             if (result.Severity is not ("high" or "review"))
             {
-                _debugLog.Log(snapshot.Source, snapshot.Text, result.Category, result.Severity, result.Confidence, result.Ms, false, "Below alert threshold");
+                _debugLog.Log(snapshot.Source, windowResult.WindowText, result.Category, result.Severity, result.Confidence, result.Ms, false, "Below alert threshold");
                 return;
             }
 
@@ -123,11 +157,63 @@ public sealed class TrayScreenTextWorker : IDisposable
                 Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}",
                 Confidence = result.Confidence,
             });
-            _debugLog.Log(snapshot.Source, snapshot.Text, result.Category, result.Severity, result.Confidence, result.Ms, true, $"Alert sent; fingerprint={fingerprint}");
+            _debugLog.Log(snapshot.Source, windowResult.WindowText, result.Category, result.Severity, result.Confidence, result.Ms, true, $"Alert sent; fingerprint={fingerprint}");
         }
         catch (Exception ex)
         {
             _logger?.LogWarning(ex, "Tray screen text analysis failed");
+        }
+        finally
+        {
+            _isTickRunning = false;
+        }
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        switch (e.Reason)
+        {
+            case SessionSwitchReason.SessionLock:
+            case SessionSwitchReason.ConsoleDisconnect:
+            case SessionSwitchReason.RemoteDisconnect:
+                _isSessionLocked = true;
+                break;
+            case SessionSwitchReason.SessionUnlock:
+            case SessionSwitchReason.ConsoleConnect:
+            case SessionSwitchReason.RemoteConnect:
+                _isSessionLocked = false;
+                break;
+        }
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend)
+            _isSuspended = true;
+        else if (e.Mode == PowerModes.Resume)
+            _isSuspended = false;
+    }
+
+    private static bool IsLowBattery()
+    {
+        try
+        {
+            var status = SystemInformation.PowerStatus;
+            if (status.PowerLineStatus != PowerLineStatus.Offline)
+                return false;
+
+            if (status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery))
+                return false;
+
+            if (status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Low) ||
+                status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Critical))
+                return true;
+
+            return status.BatteryLifePercent >= 0f && status.BatteryLifePercent <= 0.2f;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -139,7 +225,12 @@ public sealed class TrayScreenTextWorker : IDisposable
         return Convert.ToHexString(hash)[..16];
     }
 
-    public void Dispose() => _timer.Stop();
+    public void Dispose()
+    {
+        _timer.Stop();
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+    }
 
     private async Task SyncPolicyAsync()
     {
@@ -157,6 +248,9 @@ public sealed class TrayScreenTextWorker : IDisposable
             var interval = TimeSpan.FromSeconds(intervalSeconds);
             if (_timer.Interval != interval)
                 _timer.Interval = interval;
+
+            if (_textSource is UiAutomationTextSource uiSource)
+                uiSource.MaxTextLength = policy.MlSettings.MaxTextLength;
 
             if (_analyzer is not null)
                 _analyzer.MinRisk = policy.MlSettings.RiskThreshold;

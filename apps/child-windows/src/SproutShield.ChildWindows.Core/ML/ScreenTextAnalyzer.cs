@@ -17,6 +17,7 @@ public sealed class ScreenTextAnalyzer : IDisposable
     private readonly IAlertReporter _alertReporter;
     private readonly ILogger<ScreenTextAnalyzer>? _logger;
     private readonly Timer _timer;
+    private readonly RollingTextWindow _rollingWindow = new();
     private readonly object _lock = new();
 
     private Policy _policy = new();
@@ -82,12 +83,16 @@ public sealed class ScreenTextAnalyzer : IDisposable
             if (!policy.ShouldScanSource(snapshot.Source))
                 return;
 
-            var fingerprint = Fingerprint(snapshot.Text);
+            var windowResult = _rollingWindow.Append(snapshot.Source, snapshot.Text, policy.MlSettings.MaxTextLength);
+            if (!windowResult.HasNewContent || string.IsNullOrWhiteSpace(windowResult.WindowText))
+                return;
+
+            var fingerprint = Fingerprint(windowResult.WindowText);
             if (fingerprint == _lastFingerprint)
                 return;
             _lastFingerprint = fingerprint;
 
-            var result = _analyzer.Analyze(snapshot.Text);
+            var result = _analyzer.Analyze(windowResult.WindowText);
             if (result is null)
                 return;
 
