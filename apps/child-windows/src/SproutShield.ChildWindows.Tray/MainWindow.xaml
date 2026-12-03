@@ -25,7 +25,8 @@
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4">
                 <TextBlock Text="Server URL:" Width="100" VerticalAlignment="Center" />
-                <TextBox Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" Width="380" />
+                <TextBox Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" Width="300" />
+                <Button Content="Apply" Command="{Binding ApplyServerUrlCommand}" Width="75" Margin="8,0,0,0" />
             </StackPanel>
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4">

@@ -40,9 +40,8 @@ public partial class App : Application
         services.AddSingleton(settingsStore);
         services.AddSingleton<ICredentialStore>(sp =>
         {
-            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var path = Path.Combine(localAppData, "SproutShield", "child-windows", "credentials.bin");
-            return new DpapiCredentialStore(path);
+            SharedStoragePaths.MigrateFromLocalAppData("credentials.bin");
+            return new DpapiCredentialStore(SharedStoragePaths.CredentialsFilePath);
         });
 
         services.AddHttpClient();
@@ -62,9 +61,8 @@ public partial class App : Application
 
         services.AddSingleton<IOfflineAlertStore>(sp =>
         {
-            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var dbPath = Path.Combine(localAppData, "SproutShield", "child-windows", "alerts.db");
-            return new SqliteOfflineAlertStore(dbPath);
+            SharedStoragePaths.MigrateFromLocalAppData("alerts.db");
+            return new SqliteOfflineAlertStore(SharedStoragePaths.AlertsDatabasePath);
         });
         services.AddSingleton<IAlertReporter, AlertReporter>();
         services.AddSingleton<IScreenTextSource, UiAutomationTextSource>();

@@ -14,6 +14,23 @@ from app.schemas import AlertPayload, AppUsageAggregate, AppUsagePayload, MlSett
 router = APIRouter(prefix="/devices", tags=["devices"])
 
 
+def _derive_typed_rules(rules: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Convert legacy generic rules into typed app_rules/web_rules for agents."""
+    app_rules: list[dict] = []
+    web_rules: list[dict] = []
+    for rule in rules or []:
+        target = rule.get("target") or ""
+        action = rule.get("action") or "block"
+        details = rule.get("details") or {}
+        if rule.get("type") == "app":
+            app_rules.append(
+                {"name": target, "executable": target, "action": action, "details": details}
+            )
+        elif rule.get("type") == "web":
+            web_rules.append({"host": target, "action": action, "details": details})
+    return app_rules, web_rules
+
+
 class PairingCodeRequest(BaseModel):
     family_id: str
     name: str = Field(..., min_length=1, max_length=100)
@@ -142,11 +159,16 @@ def get_policy(device_id: str, device: Device = Depends(get_current_device)):
     policy = device.policy
     if not policy:
         return Policy(version=1)
+
+    derived_app_rules, derived_web_rules = _derive_typed_rules(policy.rules or [])
+    app_rules = (policy.app_rules or []) + derived_app_rules
+    web_rules = (policy.web_rules or []) + derived_web_rules
+
     return Policy(
         version=policy.version,
         rules=policy.rules or [],
-        app_rules=policy.app_rules or [],
-        web_rules=policy.web_rules or [],
+        app_rules=app_rules,
+        web_rules=web_rules,
         time_rules=policy.time_rules or [],
         location_rules=policy.location_rules or [],
         ml_settings=MlSettings(**(policy.ml_settings or {})),
@@ -173,11 +195,16 @@ def get_policy_as_parent(
     policy = device.policy
     if not policy:
         return Policy(version=1)
+
+    derived_app_rules, derived_web_rules = _derive_typed_rules(policy.rules or [])
+    app_rules = (policy.app_rules or []) + derived_app_rules
+    web_rules = (policy.web_rules or []) + derived_web_rules
+
     return Policy(
         version=policy.version,
         rules=policy.rules or [],
-        app_rules=policy.app_rules or [],
-        web_rules=policy.web_rules or [],
+        app_rules=app_rules,
+        web_rules=web_rules,
         time_rules=policy.time_rules or [],
         location_rules=policy.location_rules or [],
         ml_settings=MlSettings(**(policy.ml_settings or {})),
@@ -215,8 +242,9 @@ def update_policy(
         {"type": rule.type, "action": rule.action, "target": rule.target, "details": rule.details}
         for rule in payload.rules
     ]
-    policy.app_rules = payload.app_rules or []
-    policy.web_rules = payload.web_rules or []
+    derived_app_rules, derived_web_rules = _derive_typed_rules(policy.rules)
+    policy.app_rules = (payload.app_rules or []) + derived_app_rules
+    policy.web_rules = (payload.web_rules or []) + derived_web_rules
     policy.time_rules = payload.time_rules or []
     policy.location_rules = payload.location_rules or []
     policy.ml_settings = payload.ml_settings.model_dump() if payload.ml_settings else {}

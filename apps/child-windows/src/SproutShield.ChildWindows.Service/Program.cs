@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Options;
 using SproutShield.ChildWindows.Core.Api;
 using SproutShield.ChildWindows.Core.Configuration;
@@ -21,11 +22,9 @@ public static class Program
 
         builder.Services.AddSingleton<ICredentialStore>(sp =>
         {
-            var settings = sp.GetRequiredService<IOptions<AgentSettings>>().Value;
-            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var path = Path.Combine(localAppData, "SproutShield", "child-windows", "credentials.bin");
             var logger = sp.GetService<ILogger<DpapiCredentialStore>>();
-            return new DpapiCredentialStore(path, logger);
+            SharedStoragePaths.MigrateFromLocalAppData("credentials.bin");
+            return new DpapiCredentialStore(SharedStoragePaths.CredentialsFilePath, logger);
         });
 
         builder.Services.AddHttpClient<ILocationProvider, IpLocationProvider>();
@@ -49,8 +48,8 @@ public static class Program
         builder.Services.AddSingleton<IWebBlocker, HostsFileWebBlocker>();
         builder.Services.AddSingleton<IOfflineAlertStore>(sp =>
         {
-            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var dbPath = Path.Combine(localAppData, "SproutShield", "child-windows", "alerts.db");
+            SharedStoragePaths.MigrateFromLocalAppData("alerts.db");
+            var dbPath = SharedStoragePaths.AlertsDatabasePath;
             var logger = sp.GetService<ILogger<SqliteOfflineAlertStore>>();
             return new SqliteOfflineAlertStore(dbPath, logger);
         });
@@ -84,6 +83,14 @@ public static class Program
             var chainLogger = sp.GetService<ILogger<LocationProviderChain>>();
             return new LocationProviderChain(providers, chainLogger);
         });
+
+        if (WindowsServiceHelpers.IsWindowsService())
+        {
+            builder.Services.AddWindowsService(options =>
+            {
+                options.ServiceName = "SproutShieldChild";
+            });
+        }
 
         builder.Services.AddHostedService<AgentWorker>();
 

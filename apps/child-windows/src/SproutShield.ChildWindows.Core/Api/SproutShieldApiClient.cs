@@ -68,11 +68,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
             $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/policy",
             cancellationToken);
 
-        if (!response.IsSuccessStatusCode)
-        {
-            _logger.LogWarning("Policy fetch failed: {StatusCode} {Reason}", (int)response.StatusCode, response.ReasonPhrase);
-            return new Policy();
-        }
+        await ThrowIfErrorAsync(response, cancellationToken);
 
         var policy = await response.Content.ReadFromJsonAsync<Policy>(JsonOptions, cancellationToken: cancellationToken);
         return policy ?? new Policy();

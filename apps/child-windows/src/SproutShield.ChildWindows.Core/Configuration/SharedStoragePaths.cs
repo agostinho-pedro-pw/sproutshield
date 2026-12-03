@@ -1,0 +1,92 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+
+namespace SproutShield.ChildWindows.Core.Configuration;
+
+/// <summary>
+/// Provides shared paths for data that must be readable/writable by both the
+/// interactive tray app (running as the logged-in user) and the Windows service
+/// (running as LocalSystem).
+///
+/// CommonApplicationData (%PROGRAMDATA%) is used instead of LocalApplicationData
+/// (%LOCALAPPDATA%) because the latter is scoped to the user profile and is
+/// therefore different for the service and the tray.
+/// </summary>
+public static class SharedStoragePaths
+{
+    public static string BaseDirectory
+    {
+        get
+        {
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("Shared storage is only supported on Windows.");
+
+            var commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            var path = Path.Combine(commonAppData, "SproutShield", "child-windows");
+            EnsureDirectory(path);
+            return path;
+        }
+    }
+
+    public static string CredentialsFilePath => Path.Combine(BaseDirectory, "credentials.bin");
+    public static string AlertsDatabasePath => Path.Combine(BaseDirectory, "alerts.db");
+
+    /// <summary>
+    /// Migrates a file from the legacy per-user LocalApplicationData location to
+    /// the shared CommonApplicationData location. No action is taken if the new
+    /// file already exists.
+    /// </summary>
+    public static void MigrateFromLocalAppData(string localAppDataFileName)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var oldPath = Path.Combine(localAppData, "SproutShield", "child-windows", localAppDataFileName);
+        if (!File.Exists(oldPath))
+            return;
+
+        var newPath = Path.Combine(BaseDirectory, localAppDataFileName);
+        if (File.Exists(newPath))
+            return;
+
+        try
+        {
+            File.Copy(oldPath, newPath, overwrite: false);
+        }
+        catch (Exception)
+        {
+            // Migration is best-effort; the pairing flow can recover from missing data.
+        }
+    }
+
+    private static void EnsureDirectory(string path)
+    {
+        if (Directory.Exists(path))
+            return;
+
+        Directory.CreateDirectory(path);
+
+        // Best-effort ACL: allow all users on the machine to read/write so that
+        // both the tray (user account) and the service (LocalSystem) can access
+        // the shared store. The credential file itself is protected by DPAPI.
+        try
+        {
+#pragma warning disable CA1416 // Validate platform compatibility
+            var security = Directory.GetAccessControl(path);
+            security.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+                FileSystemRights.Modify | FileSystemRights.Synchronize,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            Directory.SetAccessControl(path, security);
+#pragma warning restore CA1416
+        }
+        catch
+        {
+            // If the caller lacks permission to change ACLs, the installer is
+            // responsible for setting them. Continue so the app can still run.
+        }
+    }
+}

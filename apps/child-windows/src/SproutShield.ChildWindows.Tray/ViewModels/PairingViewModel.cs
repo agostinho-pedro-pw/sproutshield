@@ -49,6 +49,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         UnpairCommand = new RelayCommand(async _ => await UnpairAsync(), _ => !IsBusy);
         TestAlertCommand = new RelayCommand(async _ => await SendTestAlertAsync(), _ => !IsBusy);
         AnalyseCommand = new RelayCommand(async _ => await AnalyseAsync(), _ => !IsBusy);
+        ApplyServerUrlCommand = new RelayCommand(async _ => await ApplyServerUrlAsync(), _ => !IsBusy);
         LoadSettings();
         LoadCredentialsAsync().ConfigureAwait(false);
     }
@@ -74,7 +75,6 @@ public sealed class PairingViewModel : INotifyPropertyChanged
             {
                 _apiClient.SetBaseUrl(value);
                 SaveSettings();
-                StatusMessage = UpdateServiceUrlAndRestart(value);
             }
         }
     }
@@ -108,6 +108,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
                 ((RelayCommand)UnpairCommand).RaiseCanExecuteChanged();
                 ((RelayCommand)TestAlertCommand).RaiseCanExecuteChanged();
                 ((RelayCommand)AnalyseCommand).RaiseCanExecuteChanged();
+                ((RelayCommand)ApplyServerUrlCommand).RaiseCanExecuteChanged();
             }
         }
     }
@@ -116,6 +117,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     public ICommand UnpairCommand { get; }
     public ICommand TestAlertCommand { get; }
     public ICommand AnalyseCommand { get; }
+    public ICommand ApplyServerUrlCommand { get; }
 
     public async Task LoadCredentialsAsync()
     {
@@ -137,7 +139,6 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         _serverUrl = settings.ServerUrl;
         _apiClient.SetBaseUrl(_serverUrl);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ServerUrl)));
-        _ = UpdateServiceUrlAndRestart(_serverUrl);
     }
 
     private string UpdateServiceUrlAndRestart(string baseUrl)
@@ -153,6 +154,19 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         }
 
         return $"Tray URL saved. {updateMessage}";
+    }
+
+    private async Task ApplyServerUrlAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            StatusMessage = UpdateServiceUrlAndRestart(ServerUrl);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private void SaveSettings()

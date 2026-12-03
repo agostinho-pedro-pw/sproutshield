@@ -161,7 +161,11 @@ public sealed class AppUsageTracker : IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "App usage flush failed");
+            _logger?.LogWarning(ex, "App usage flush failed; re-queueing {Count} entries", batch.Count);
+            lock (_pending)
+            {
+                _pending.InsertRange(0, batch);
+            }
         }
     }
 

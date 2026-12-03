@@ -27,6 +27,7 @@ public sealed class TrayScreenTextWorker : IDisposable
     private readonly DispatcherTimer _timer;
     private string _lastFingerprint = string.Empty;
     private int _ticksUntilPolicySync;
+    private Policy _policy = new();
 
     public TrayScreenTextWorker(
         TextRiskAnalyzer? analyzer,
@@ -66,10 +67,23 @@ public sealed class TrayScreenTextWorker : IDisposable
                 await SyncPolicyAsync();
             }
 
+            if (!_policy.MlSettings.ScreenTextAnalysisEnabled)
+            {
+                _debugLog.Log("(none)", string.Empty, null, null, null, null, false, "Screen text analysis disabled by policy");
+                return;
+            }
+
             var snapshot = await _textSource.CaptureAsync();
+
             if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Text))
             {
                 _debugLog.Log("(none)", string.Empty, null, null, null, null, false, "No text captured");
+                return;
+            }
+
+            if (!_policy.ShouldScanSource(snapshot.Source))
+            {
+                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Source excluded by policy scan mode");
                 return;
             }
 
@@ -137,6 +151,7 @@ public sealed class TrayScreenTextWorker : IDisposable
 
             _apiClient.SetAccessToken(credentials.AccessToken);
             var policy = await _apiClient.GetPolicyAsync(credentials.DeviceId);
+            _policy = policy;
 
             var intervalSeconds = Math.Max(1, policy.MlSettings.ScanIntervalSeconds);
             var interval = TimeSpan.FromSeconds(intervalSeconds);

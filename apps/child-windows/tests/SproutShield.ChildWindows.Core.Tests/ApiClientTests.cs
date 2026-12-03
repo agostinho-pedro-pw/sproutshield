@@ -83,6 +83,15 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task GetPolicyAsync_Throws_On_Failure()
+    {
+        var handler = new TestMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var client = CreateClient(handler);
+
+        await Assert.ThrowsAsync<SproutShieldApiException>(() => client.GetPolicyAsync("dev-123"));
+    }
+
+    [Fact]
     public async Task CheckInAsync_Returns_True_On_Success()
     {
         var handler = new TestMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
