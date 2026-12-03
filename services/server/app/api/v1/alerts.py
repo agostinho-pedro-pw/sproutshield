@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import asc, desc, func
+from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
@@ -27,6 +27,7 @@ def list_alerts(
     to_date: datetime | None = None,
     sort_by: str = Query("created_at", pattern="^(created_at|category|severity|confidence|device_id)$"),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    q: str | None = None,
 ):
     family = get_family(db, family_id)
     if not family:
@@ -44,6 +45,16 @@ def list_alerts(
         query = query.filter(Alert.severity.ilike(f"%{severity}%"))
     if device_id:
         query = query.filter(Alert.device_id.ilike(f"%{device_id}%"))
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            or_(
+                Alert.category.ilike(like),
+                Alert.severity.ilike(like),
+                Alert.summary.ilike(like),
+                Alert.device_id.ilike(like),
+            )
+        )
     if confidence_min is not None:
         query = query.filter(Alert.confidence >= confidence_min)
     if confidence_max is not None:

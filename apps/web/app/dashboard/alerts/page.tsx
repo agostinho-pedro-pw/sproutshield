@@ -9,6 +9,7 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+const SORTABLE_COLUMNS = ["created_at", "category", "severity", "confidence", "device_id"];
 
 function formatConfidence(value: number | null): string {
   if (value == null) return "—";
@@ -23,9 +24,7 @@ export default function AlertsPage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
 
-  const [category, setCategory] = useState("");
-  const [severity, setSeverity] = useState("");
-  const [deviceId, setDeviceId] = useState("");
+  const [q, setQ] = useState("");
   const [confidenceMin, setConfidenceMin] = useState("");
   const [confidenceMax, setConfidenceMax] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -50,9 +49,7 @@ export default function AlertsPage() {
         const result = await api.listAlerts(familyId, {
           skip: page * pageSize,
           limit: pageSize,
-          category: category || undefined,
-          severity: severity || undefined,
-          device_id: deviceId || undefined,
+          q: q || undefined,
           confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
           confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
           from_date: fromDate || undefined,
@@ -69,7 +66,7 @@ export default function AlertsPage() {
       }
     }
     load();
-  }, [familyId, page, pageSize, category, severity, deviceId, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
+  }, [familyId, page, pageSize, q, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
 
   const columnDefs = useMemo<ColDef<Alert>[]>(
     () => [
@@ -112,6 +109,21 @@ export default function AlertsPage() {
     []
   );
 
+  const handleSortChanged = (event: any) => {
+    const model = event.api.getSortModel ? event.api.getSortModel() : [];
+    if (model && model.length > 0) {
+      const { colId, sort } = model[0];
+      if (SORTABLE_COLUMNS.includes(colId)) {
+        setSortBy(colId);
+        setSortOrder(sort === "asc" ? "asc" : "desc");
+      }
+    } else {
+      setSortBy("created_at");
+      setSortOrder("desc");
+    }
+    setPage(0);
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -124,28 +136,11 @@ export default function AlertsPage() {
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
           <input
             type="text"
-            placeholder="Category"
-            value={category}
-            onChange={(e) => { setCategory(e.target.value); setPage(0); }}
+            placeholder="Search alerts..."
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }}
             className="input"
-          />
-          <select
-            value={severity}
-            onChange={(e) => { setSeverity(e.target.value); setPage(0); }}
-            className="input"
-          >
-            <option value="">Any severity</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-            <option value="review">Review</option>
-          </select>
-          <input
-            type="text"
-            placeholder="Device ID"
-            value={deviceId}
-            onChange={(e) => { setDeviceId(e.target.value); setPage(0); }}
-            className="input"
+            style={{ minWidth: 240 }}
           />
           <input
             type="number"
@@ -179,29 +174,10 @@ export default function AlertsPage() {
             onChange={(e) => { setToDate(e.target.value); setPage(0); }}
             className="input"
           />
-          <select
-            value={sortBy}
-            onChange={(e) => { setSortBy(e.target.value); setPage(0); }}
-            className="input"
-          >
-            <option value="created_at">Sort by time</option>
-            <option value="category">Sort by category</option>
-            <option value="severity">Sort by severity</option>
-            <option value="confidence">Sort by confidence</option>
-            <option value="device_id">Sort by device</option>
-          </select>
-          <select
-            value={sortOrder}
-            onChange={(e) => { setSortOrder(e.target.value as any); setPage(0); }}
-            className="input"
-          >
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
-          </select>
         </div>
       </div>
 
-      <div className="card ag-theme-alpine-dark" style={{ height: 500 }}>
+      <div className="card ag-theme-alpine" style={{ height: 500 }}>
         {loading && alerts.length === 0 ? (
           <p>Loading…</p>
         ) : alerts.length === 0 ? (
@@ -210,10 +186,11 @@ export default function AlertsPage() {
           <AgGridReact
             rowData={alerts}
             columnDefs={columnDefs}
-            defaultColDef={{ sortable: false, filter: false, resizable: true }}
+            defaultColDef={{ sortable: true, filter: false, resizable: true }}
             pagination={false}
             rowSelection="single"
             domLayout="normal"
+            onSortChanged={handleSortChanged}
           />
         )}
       </div>

@@ -88,6 +88,7 @@ export const api = {
       to_date?: string;
       sort_by?: string;
       sort_order?: "asc" | "desc";
+      q?: string;
     }
   ) => {
     const query = new URLSearchParams();
@@ -136,6 +137,7 @@ export const api = {
       to_date?: string;
       sort_by?: string;
       sort_order?: "asc" | "desc";
+      q?: string;
     }
   ) => {
     const query = new URLSearchParams();

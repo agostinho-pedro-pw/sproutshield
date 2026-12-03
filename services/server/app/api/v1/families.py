@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import asc, desc, func
+from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
@@ -93,6 +93,7 @@ def list_family_usage(
     to_date: datetime | None = None,
     sort_by: str = Query("started_at", pattern="^(started_at|process_name|duration_seconds|device_id)$"),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    q: str | None = None,
 ):
     family = get_family(db, family_id)
     if not family:
@@ -109,6 +110,15 @@ def list_family_usage(
         query = query.filter(AppUsage.window_title.ilike(f"%{window_title}%"))
     if device_id:
         query = query.filter(AppUsage.device_id == device_id)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            or_(
+                AppUsage.process_name.ilike(like),
+                AppUsage.window_title.ilike(like),
+                Device.name.ilike(like),
+            )
+        )
     if from_date:
         query = query.filter(AppUsage.started_at >= from_date)
     if to_date:

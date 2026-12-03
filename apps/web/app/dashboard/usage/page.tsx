@@ -13,7 +13,6 @@ import {
   Tooltip,
   BarChart,
   Bar,
-  Legend,
 } from "recharts";
 import { api, Family, UsageEntry, UsageSummary } from "@/lib/api";
 
@@ -21,6 +20,7 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+const SORTABLE_COLUMNS = ["started_at", "process_name", "duration_seconds", "device_id"];
 
 type Range = "today" | "yesterday" | "week" | "month";
 type Tab = "overview" | "details";
@@ -63,8 +63,7 @@ export default function UsagePage() {
   // Details grid state
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [processFilter, setProcessFilter] = useState("");
-  const [windowFilter, setWindowFilter] = useState("");
+  const [q, setQ] = useState("");
   const [sortBy, setSortBy] = useState("started_at");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
@@ -112,8 +111,7 @@ export default function UsagePage() {
     const result = await api.listUsage(familyId, {
       skip: page * pageSize,
       limit: pageSize,
-      process_name: processFilter || undefined,
-      window_title: windowFilter || undefined,
+      q: q || undefined,
       device_id: deviceParam,
       from_date: from,
       to_date: to,
@@ -129,7 +127,7 @@ export default function UsagePage() {
       loadEntries(deviceId === "all" ? undefined : deviceId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [familyId, page, pageSize, processFilter, windowFilter, sortBy, sortOrder, deviceId, from, to]);
+  }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceId, from, to]);
 
   const columnDefs = useMemo<ColDef<UsageEntry>[]>(
     () => [
@@ -151,6 +149,21 @@ export default function UsagePage() {
     ],
     []
   );
+
+  const handleSortChanged = (event: any) => {
+    const model = event.api.getSortModel ? event.api.getSortModel() : [];
+    if (model && model.length > 0) {
+      const { colId, sort } = model[0];
+      if (SORTABLE_COLUMNS.includes(colId)) {
+        setSortBy(colId);
+        setSortOrder(sort === "asc" ? "asc" : "desc");
+      }
+    } else {
+      setSortBy("started_at");
+      setSortOrder("desc");
+    }
+    setPage(0);
+  };
 
   const totalPages = Math.max(1, Math.ceil(totalEntries / pageSize));
 
@@ -351,49 +364,26 @@ export default function UsagePage() {
             <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
               <input
                 type="text"
-                placeholder="App / process"
-                value={processFilter}
-                onChange={(e) => { setProcessFilter(e.target.value); setPage(0); }}
+                placeholder="Search usage records..."
+                value={q}
+                onChange={(e) => { setQ(e.target.value); setPage(0); }}
                 className="input"
+                style={{ minWidth: 280 }}
               />
-              <input
-                type="text"
-                placeholder="Window title"
-                value={windowFilter}
-                onChange={(e) => { setWindowFilter(e.target.value); setPage(0); }}
-                className="input"
-              />
-              <select
-                value={sortBy}
-                onChange={(e) => { setSortBy(e.target.value); setPage(0); }}
-                className="input"
-              >
-                <option value="started_at">Sort by time</option>
-                <option value="process_name">Sort by app</option>
-                <option value="duration_seconds">Sort by duration</option>
-                <option value="device_id">Sort by device</option>
-              </select>
-              <select
-                value={sortOrder}
-                onChange={(e) => { setSortOrder(e.target.value as any); setPage(0); }}
-                className="input"
-              >
-                <option value="desc">Descending</option>
-                <option value="asc">Ascending</option>
-              </select>
             </div>
           </div>
 
-          <div className="card ag-theme-alpine-dark" style={{ height: 500 }}>
+          <div className="card ag-theme-alpine" style={{ height: 500 }}>
             {entries.length === 0 ? (
               <p>No usage records match the current filters.</p>
             ) : (
               <AgGridReact
                 rowData={entries}
                 columnDefs={columnDefs}
-                defaultColDef={{ sortable: false, filter: false, resizable: true }}
+                defaultColDef={{ sortable: true, filter: false, resizable: true }}
                 pagination={false}
                 rowSelection="single"
+                onSortChanged={handleSortChanged}
               />
             )}
           </div>
