@@ -16,6 +16,13 @@ function formatConfidence(value: number | null): string {
   return `${Math.round(value * 100)}%`;
 }
 
+function formatCategory(value: string): string {
+  return value
+    .replace(/_/g, " ")
+    .replace(/-/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [total, setTotal] = useState(0);
@@ -36,6 +43,8 @@ export default function AlertsPage() {
     if (typeof window === "undefined") return null;
     return localStorage.getItem("sproutshield_family_id");
   }, []);
+
+  const hasFilters = q || confidenceMin || confidenceMax || fromDate || toDate;
 
   useEffect(() => {
     async function load() {
@@ -76,7 +85,12 @@ export default function AlertsPage() {
         valueFormatter: (p: any) => new Date(p.value).toLocaleString(),
         width: 180,
       },
-      { headerName: "Category", field: "category", width: 140 },
+      {
+        headerName: "Category",
+        field: "category",
+        width: 150,
+        valueFormatter: (p: any) => formatCategory(p.value),
+      },
       {
         headerName: "Severity",
         field: "severity",
@@ -91,7 +105,7 @@ export default function AlertsPage() {
               : severity === "low"
               ? "#dcfce7"
               : "#e0e7ff";
-          return { backgroundColor, fontWeight: 600 };
+          return { backgroundColor, fontWeight: 600, textTransform: "capitalize" };
         },
       },
       {
@@ -128,6 +142,15 @@ export default function AlertsPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  function clearFilters() {
+    setQ("");
+    setConfidenceMin("");
+    setConfidenceMax("");
+    setFromDate("");
+    setToDate("");
+    setPage(0);
+  }
+
   return (
     <div className="container">
       <h1>Alerts</h1>
@@ -135,47 +158,74 @@ export default function AlertsPage() {
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
       <div className="card" style={{ marginBottom: "1rem" }}>
-        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Search alerts..."
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setPage(0); }}
-            className="input"
-            style={{ minWidth: 240 }}
-          />
-          <input
-            type="number"
-            min={0}
-            max={100}
-            placeholder="Min conf %"
-            value={confidenceMin}
-            onChange={(e) => { setConfidenceMin(e.target.value); setPage(0); }}
-            className="input"
-            style={{ width: 110 }}
-          />
-          <input
-            type="number"
-            min={0}
-            max={100}
-            placeholder="Max conf %"
-            value={confidenceMax}
-            onChange={(e) => { setConfidenceMax(e.target.value); setPage(0); }}
-            className="input"
-            style={{ width: 110 }}
-          />
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => { setFromDate(e.target.value); setPage(0); }}
-            className="input"
-          />
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => { setToDate(e.target.value); setPage(0); }}
-            className="input"
-          />
+        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div style={{ flex: "1 1 220px", minWidth: 180 }}>
+            <label htmlFor="alert-search" style={{ fontSize: "0.8rem" }}>Search</label>
+            <input
+              id="alert-search"
+              type="text"
+              placeholder="Text, category, device…"
+              value={q}
+              onChange={(e) => { setQ(e.target.value); setPage(0); }}
+              className="input"
+            />
+          </div>
+          <div style={{ flex: "0 1 110px", minWidth: 90 }}>
+            <label htmlFor="conf-min" style={{ fontSize: "0.8rem" }}>Min conf %</label>
+            <input
+              id="conf-min"
+              type="number"
+              min={0}
+              max={100}
+              placeholder="0"
+              value={confidenceMin}
+              onChange={(e) => { setConfidenceMin(e.target.value); setPage(0); }}
+              className="input"
+            />
+          </div>
+          <div style={{ flex: "0 1 110px", minWidth: 90 }}>
+            <label htmlFor="conf-max" style={{ fontSize: "0.8rem" }}>Max conf %</label>
+            <input
+              id="conf-max"
+              type="number"
+              min={0}
+              max={100}
+              placeholder="100"
+              value={confidenceMax}
+              onChange={(e) => { setConfidenceMax(e.target.value); setPage(0); }}
+              className="input"
+            />
+          </div>
+          <div style={{ flex: "0 1 170px", minWidth: 140 }}>
+            <label htmlFor="from-date" style={{ fontSize: "0.8rem" }}>From</label>
+            <input
+              id="from-date"
+              type="date"
+              value={fromDate}
+              onChange={(e) => { setFromDate(e.target.value); setPage(0); }}
+              className="input"
+            />
+          </div>
+          <div style={{ flex: "0 1 170px", minWidth: 140 }}>
+            <label htmlFor="to-date" style={{ fontSize: "0.8rem" }}>To</label>
+            <input
+              id="to-date"
+              type="date"
+              value={toDate}
+              onChange={(e) => { setToDate(e.target.value); setPage(0); }}
+              className="input"
+            />
+          </div>
+          <div style={{ flex: "0 0 auto" }}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={clearFilters}
+              disabled={!hasFilters}
+            >
+              Clear filters
+            </button>
+          </div>
         </div>
       </div>
 
@@ -183,7 +233,7 @@ export default function AlertsPage() {
         {loading && alerts.length === 0 ? (
           <p>Loading…</p>
         ) : alerts.length === 0 ? (
-          <p>No alerts match the current filters.</p>
+          <p>{hasFilters ? "No alerts match the current filters." : "No alerts yet."}</p>
         ) : (
           <AgGridReact
             rowData={alerts}

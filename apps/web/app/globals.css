@@ -1,6 +1,8 @@
 :root {
   --primary: #0f766e;
   --primary-dark: #115e59;
+  --accent: var(--primary);
+  --foreground: var(--text);
   --danger: #dc2626;
   --warning: #d97706;
   --bg: #f8fafc;

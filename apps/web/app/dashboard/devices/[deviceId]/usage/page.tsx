@@ -11,18 +11,25 @@ interface UsageRow {
   sessions: number;
 }
 
+type Range = "today" | "yesterday" | "week" | "month";
+
 function formatDuration(totalSeconds: number): string {
+  if (totalSeconds <= 0) return "0s";
+  if (totalSeconds < 60) return `${totalSeconds}s`;
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  const seconds = totalSeconds % 60;
+  if (hours > 0) {
+    return seconds > 0 ? `${hours}h ${minutes}m ${seconds}s` : `${hours}h ${minutes}m`;
+  }
+  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
 }
 
 export default function DeviceUsagePage() {
   const { deviceId } = useParams<{ deviceId: string }>();
   const [family, setFamily] = useState<Family | null>(null);
   const [usage, setUsage] = useState<UsageRow[]>([]);
-  const [range, setRange] = useState<"today" | "yesterday" | "week">("today");
+  const [range, setRange] = useState<Range>("today");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -32,9 +39,11 @@ export default function DeviceUsagePage() {
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
     if (range === "yesterday") {
       start.setDate(start.getDate() - 1);
-      end.setDate(end.getDate() - 1);
+      end.setTime(start.getTime() + 24 * 60 * 60 * 1000 - 1);
     } else if (range === "week") {
       start.setDate(start.getDate() - 6);
+    } else if (range === "month") {
+      start.setDate(start.getDate() - 29);
     }
     return { from: start.toISOString(), to: end.toISOString() };
   }, [range]);
@@ -83,10 +92,11 @@ export default function DeviceUsagePage() {
         <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
           <label>
             Range:{" "}
-            <select value={range} onChange={(e) => setRange(e.target.value as any)} className="input">
+            <select value={range} onChange={(e) => setRange(e.target.value as Range)} className="input">
               <option value="today">Today</option>
               <option value="yesterday">Yesterday</option>
               <option value="week">Last 7 days</option>
+              <option value="month">Last 30 days</option>
             </select>
           </label>
           <span style={{ color: "var(--muted)" }}>
@@ -95,11 +105,11 @@ export default function DeviceUsagePage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" style={{ overflowX: "auto" }}>
         {usage.length === 0 ? (
           <p>No usage data for this period yet. Make sure the child agent tray app is running.</p>
         ) : (
-          <table className="table" style={{ width: "100%" }}>
+          <table className="table" style={{ minWidth: 500 }}>
             <thead>
               <tr>
                 <th>App</th>
@@ -119,6 +129,7 @@ export default function DeviceUsagePage() {
                           width: `${Math.max(4, (row.total_seconds / maxSeconds) * 100)}%`,
                           backgroundColor: "var(--accent)",
                           borderRadius: "0.25rem",
+                          flexShrink: 0,
                         }}
                       />
                       <span>{formatDuration(row.total_seconds)}</span>
