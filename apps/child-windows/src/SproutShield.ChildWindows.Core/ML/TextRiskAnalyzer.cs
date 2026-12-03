@@ -60,7 +60,7 @@ public sealed class TextRiskAnalyzer : IDisposable
                 if (p[k] > p[level]) level = k;
 
             if (level == 0) continue;
-            if (1f - p[0] < _minRisk) continue;
+            if (p[level] < _minRisk) continue;
 
             var bonus = 0.06f * (1f - LighthouseConfig.TieBreakOrder.ToList().IndexOf(LighthouseConfig.Categories[c]) / (float)LighthouseConfig.Categories.Count);
             var score = p[level] + bonus;

@@ -116,7 +116,7 @@ public sealed class SproutShieldApiClient : ISproutShieldApiClient
         var response = await SendAuthorizedAsync(
             HttpMethod.Post,
             $"/api/v1/devices/{Uri.EscapeDataString(deviceId)}/usage",
-            entries,
+            new AppUsagePayload { Entries = entries.ToList() },
             cancellationToken);
 
         if (!response.IsSuccessStatusCode)
