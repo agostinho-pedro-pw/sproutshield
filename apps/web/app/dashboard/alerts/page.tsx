@@ -81,15 +81,17 @@ export default function AlertsPage() {
         headerName: "Severity",
         field: "severity",
         width: 110,
-        cellRenderer: (p: any) => {
+        cellStyle: (p: any) => {
           const severity = p.value as string;
-          const cls =
+          const backgroundColor =
             severity === "high"
-              ? "badge-red"
+              ? "#fee2e2"
               : severity === "medium"
-              ? "badge-amber"
-              : "badge-green";
-          return <span className={`badge ${cls}`}>{severity}</span>;
+              ? "#fef3c7"
+              : severity === "low"
+              ? "#dcfce7"
+              : "#e0e7ff";
+          return { backgroundColor, fontWeight: 600 };
         },
       },
       {
