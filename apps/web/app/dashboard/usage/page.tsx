@@ -57,9 +57,9 @@ export default function UsagePage() {
         const fam = await api.getFamily(familyId);
         setFamily(fam);
 
-        const ids = deviceId === "all" ? fam.devices.map((d) => d.id) : [deviceId];
+        const ids = deviceId === "all" ? fam.devices.map((d: { id: string }) => d.id) : [deviceId];
         const results = await Promise.all(
-          ids.map(async (id) => ({
+          ids.map(async (id: string) => ({
             id,
             rows: (await api.getDeviceUsage(id, from, to)) as UsageRow[],
           }))
