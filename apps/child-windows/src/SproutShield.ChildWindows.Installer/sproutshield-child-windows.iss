@@ -52,7 +52,7 @@ Name: "{group}\SproutShield Child Setup"; Filename: "{app}\SproutShield.ChildWin
 Name: "{group}\Uninstall SproutShield Child Agent"; Filename: "{uninstallexe}"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SproutShieldChildTray"; ValueData: """{app}\SproutShield.ChildWindows.Tray.exe"""; Flags: uninsdeletevalue; Tasks: startuptray
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SproutShieldChildTray"; ValueData: """{app}\SproutShield.ChildWindows.Tray.exe"""; Flags: uninsdeletevalue; Tasks: startuptray
 
 [Run]
 ; Create the shared data directory and grant the logged-in user (and service) write access
@@ -62,8 +62,8 @@ Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""{app}\Sp
 Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden; StatusMsg: "Starting Windows service..."
 ; Grant Users permission to edit appsettings.json from the tray app
 Filename: "{sys}\cmd.exe"; Parameters: "/c icacls ""{app}\appsettings.json"" /grant Users:M"; Flags: runhidden; StatusMsg: "Configuring permissions..."
-; Optionally launch tray app
-Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Description: "Launch SproutShield tray app"; Flags: nowait postinstall skipifsilent unchecked; StatusMsg: "Launching tray app..."
+; Optionally launch setup window
+Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Parameters: "--setup"; Description: "Open SproutShield setup"; Flags: nowait postinstall skipifsilent unchecked; StatusMsg: "Opening SproutShield setup..."
 
 [UninstallRun]
 ; Stop and remove the service
