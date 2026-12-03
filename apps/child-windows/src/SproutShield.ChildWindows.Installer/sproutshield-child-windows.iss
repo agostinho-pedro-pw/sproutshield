@@ -5,7 +5,7 @@
 
 #define MyAppName "SproutShield Child Agent"
 #define MyAppShortName "SproutShieldChild"
-#define MyAppVersion "0.1.22"
+#define MyAppVersion "0.1.23"
 #define MyAppPublisher "SproutShield"
 #define MyAppURL "https://github.com/jodendaal/sproutshield"
 #define ServiceName "SproutShieldChild"
@@ -56,12 +56,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Install and start the Windows service
-Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""{app}\SproutShield.ChildWindows.Service.exe"" start= auto displayname= ""{#ServiceDisplayName}"""; Flags: runhidden
-Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden
+Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""{app}\SproutShield.ChildWindows.Service.exe"" start= auto displayname= ""{#ServiceDisplayName}"""; Flags: runhidden; StatusMsg: "Installing Windows service..."
+Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden; StatusMsg: "Starting Windows service..."
 ; Grant Users permission to edit appsettings.json from the tray app
-Filename: "{sys}\cmd.exe"; Parameters: "/c icacls ""{app}\appsettings.json"" /grant Users:M"; Flags: runhidden
+Filename: "{sys}\cmd.exe"; Parameters: "/c icacls ""{app}\appsettings.json"" /grant Users:M"; Flags: runhidden; StatusMsg: "Configuring permissions..."
 ; Optionally launch tray app
-Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Description: "Launch SproutShield tray app"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\SproutShield.ChildWindows.Tray.exe"; Description: "Launch SproutShield tray app"; Flags: nowait postinstall skipifsilent unchecked; StatusMsg: "Launching tray app..."
 
 [UninstallRun]
 ; Stop and remove the service
