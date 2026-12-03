@@ -11,8 +11,10 @@ MVP endpoints for:
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.api.v1 import alerts, auth, devices, families, llm
@@ -90,6 +92,25 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    import logging
+
+    body = b""
+    try:
+        body = await request.body()
+    except Exception:
+        pass
+    logging.getLogger("sproutshield.validation").warning(
+        "Validation error on %s %s: body=%s errors=%s",
+        request.method,
+        request.url.path,
+        body.decode("utf-8", errors="replace")[:2000],
+        exc.errors(),
+    )
+    return JSONResponse(status_code=422, content={"detail": exc.errors()})
 
 
 # ---------------------------------------------------------------------------
