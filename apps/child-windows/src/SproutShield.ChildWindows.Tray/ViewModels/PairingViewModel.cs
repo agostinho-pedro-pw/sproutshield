@@ -74,22 +74,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
             {
                 _apiClient.SetBaseUrl(value);
                 SaveSettings();
-
-                if (_serviceSettingsWriter.TryUpdateBaseUrl(value, out var updateMessage))
-                {
-                    if (_serviceSettingsWriter.TryRestartService(out var restartMessage))
-                    {
-                        StatusMessage = $"Server URL saved and service restarted. {restartMessage}";
-                    }
-                    else
-                    {
-                        StatusMessage = $"Server URL saved. {updateMessage} Restart the SproutShieldChild service to apply the new URL. ({restartMessage})";
-                    }
-                }
-                else
-                {
-                    StatusMessage = $"Tray URL saved. {updateMessage}";
-                }
+                StatusMessage = UpdateServiceUrlAndRestart(value);
             }
         }
     }
@@ -152,6 +137,22 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         _serverUrl = settings.ServerUrl;
         _apiClient.SetBaseUrl(_serverUrl);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ServerUrl)));
+        _ = UpdateServiceUrlAndRestart(_serverUrl);
+    }
+
+    private string UpdateServiceUrlAndRestart(string baseUrl)
+    {
+        if (_serviceSettingsWriter.TryUpdateBaseUrl(baseUrl, out var updateMessage))
+        {
+            if (_serviceSettingsWriter.TryRestartService(out var restartMessage))
+            {
+                return $"Server URL saved and service restarted. {restartMessage}";
+            }
+
+            return $"Server URL saved. {updateMessage} Restart the SproutShieldChild service to apply the new URL. ({restartMessage})";
+        }
+
+        return $"Tray URL saved. {updateMessage}";
     }
 
     private void SaveSettings()
@@ -180,7 +181,9 @@ public sealed class PairingViewModel : INotifyPropertyChanged
             });
 
             _apiClient.SetAccessToken(result.AccessToken);
-            StatusMessage = $"Paired successfully. Device ID: {result.DeviceId}";
+
+            var serviceMessage = UpdateServiceUrlAndRestart(ServiceUrl);
+            StatusMessage = $"Paired successfully. Device ID: {result.DeviceId}. {serviceMessage}";
         }
         catch (Exception ex)
         {
