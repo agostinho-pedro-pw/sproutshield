@@ -5,7 +5,7 @@
 
 #define MyAppName "SproutShield Child Agent"
 #define MyAppShortName "SproutShieldChild"
-#define MyAppVersion "0.1.32"
+#define MyAppVersion "0.1.33"
 #define MyAppPublisher "SproutShield"
 #define MyAppURL "https://github.com/jodendaal/sproutshield"
 #define ServiceName "SproutShieldChild"
@@ -56,7 +56,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Create the shared data directory and grant the logged-in user (and service) write access
-Filename: "{sys}\cmd.exe"; Parameters: "/c mkdir ""C:\ProgramData\SproutShield\child-windows\"" 2>nul & icacls """C:\ProgramData\SproutShield\child-windows\"" /grant Users:(OI)(CI)M /T"; Flags: runhidden; StatusMsg: "Creating shared data directory..."
+Filename: "{sys}\cmd.exe"; Parameters: "/c mkdir ""C:\ProgramData\SproutShield\child-windows"" 2>nul & icacls ""C:\ProgramData\SproutShield\child-windows"" /grant Users:(OI)(CI)M /T"; Flags: runhidden; StatusMsg: "Creating shared data directory..."
 ; Install and start the Windows service
 Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""{app}\SproutShield.ChildWindows.Service.exe"" start= auto displayname= ""{#ServiceDisplayName}"""; Flags: runhidden; StatusMsg: "Installing Windows service..."
 Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden; StatusMsg: "Starting Windows service..."
