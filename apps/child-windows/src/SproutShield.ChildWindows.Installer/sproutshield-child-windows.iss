@@ -42,8 +42,9 @@ Name: "launchtray"; Description: "Launch SproutShield tray app after installatio
 Name: "startuptray"; Description: "Start SproutShield tray app at Windows startup"; GroupDescription: "Additional tasks:"; Flags: checkedonce
 
 [Files]
-; Published Service + Tray binaries and dependencies
-Source: ".\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Published Service + Tray binaries and dependencies (preserve existing appsettings.json on upgrade)
+Source: ".\publish\*"; DestDir: "{app}"; Excludes: "appsettings.json"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: ".\publish\appsettings.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
 ; Lighthouse Keeper model (fallback in case publish did not include it)
 Source: "..\..\..\..\keeper\*"; DestDir: "{app}\keeper"; Flags: ignoreversion recursesubdirs createallsubdirs
 
