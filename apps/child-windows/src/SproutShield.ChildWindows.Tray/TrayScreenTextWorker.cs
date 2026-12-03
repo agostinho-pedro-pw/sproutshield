@@ -18,6 +18,7 @@ public sealed class TrayScreenTextWorker : IDisposable
     private readonly TextRiskAnalyzer? _analyzer;
     private readonly IScreenTextSource _textSource;
     private readonly IAlertReporter _alertReporter;
+    private readonly DebugLogService _debugLog;
     private readonly ILogger<TrayScreenTextWorker>? _logger;
     private readonly DispatcherTimer _timer;
     private string _lastFingerprint = string.Empty;
@@ -26,11 +27,13 @@ public sealed class TrayScreenTextWorker : IDisposable
         TextRiskAnalyzer? analyzer,
         IScreenTextSource textSource,
         IAlertReporter alertReporter,
+        DebugLogService debugLog,
         ILogger<TrayScreenTextWorker>? logger = null)
     {
         _analyzer = analyzer;
         _textSource = textSource;
         _alertReporter = alertReporter;
+        _debugLog = debugLog;
         _logger = logger;
         _timer = new DispatcherTimer(
             TimeSpan.FromSeconds(5),
@@ -50,23 +53,38 @@ public sealed class TrayScreenTextWorker : IDisposable
 
             var snapshot = await _textSource.CaptureAsync();
             if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Text))
+            {
+                _debugLog.Log("(none)", string.Empty, null, null, null, null, false, "No text captured");
                 return;
+            }
 
             // Don't scan the tray app's own UI — it creates noise from the analysis/pairing text.
             if (string.Equals(snapshot.Source, "SproutShield.ChildWindows.Tray", StringComparison.OrdinalIgnoreCase))
+            {
+                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Ignored own UI");
                 return;
+            }
 
             var fingerprint = Fingerprint(snapshot.Text);
             if (fingerprint == _lastFingerprint)
+            {
+                _debugLog.Log(snapshot.Source, snapshot.Text, null, null, null, null, false, "Duplicate fingerprint");
                 return;
+            }
             _lastFingerprint = fingerprint;
 
             var result = await Task.Run(() => _analyzer.Analyze(snapshot.Text));
             if (result is null)
+            {
+                _debugLog.Log(snapshot.Source, snapshot.Text, null, "none", null, null, false, "No risk detected");
                 return;
+            }
 
             if (result.Severity is not ("high" or "review"))
+            {
+                _debugLog.Log(snapshot.Source, snapshot.Text, result.Category, result.Severity, result.Confidence, result.Ms, false, "Below alert threshold");
                 return;
+            }
 
             await _alertReporter.ReportAsync(new AlertPayload
             {
@@ -75,6 +93,7 @@ public sealed class TrayScreenTextWorker : IDisposable
                 Summary = $"{char.ToUpperInvariant(result.Category[0])}{result.Category[1..]} detected in {snapshot.Source}",
                 Details = $"Confidence: {result.Confidence * 100:F1}%, inference: {result.Ms}ms, fingerprint: {fingerprint}"
             });
+            _debugLog.Log(snapshot.Source, snapshot.Text, result.Category, result.Severity, result.Confidence, result.Ms, true, $"Alert sent; fingerprint={fingerprint}");
         }
         catch (Exception ex)
         {

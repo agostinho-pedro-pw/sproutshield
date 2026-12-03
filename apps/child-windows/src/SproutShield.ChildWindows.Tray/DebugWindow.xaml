@@ -1,0 +1,37 @@
+<Window x:Class="SproutShield.ChildWindows.Tray.DebugWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SproutShield Debug Log" Height="600" Width="1100"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8">
+            <TextBlock Text="Debug mode shows every captured text sample and the classification result." VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <Button x:Name="ClearButton" Content="Clear" Padding="8,2" Click="ClearButton_Click"/>
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" x:Name="LogDataGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                  GridLinesVisibility="Horizontal" CanUserAddRows="False" CanUserDeleteRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Time" Binding="{Binding Timestamp, StringFormat=HH:mm:ss.fff}" Width="90"/>
+                <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="180"/>
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="120"/>
+                <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="80"/>
+                <DataGridTextColumn Header="Confidence" Binding="{Binding Confidence, StringFormat={}{0:P1}}" Width="90"/>
+                <DataGridTextColumn Header="Text preview" Binding="{Binding TextPreview}" Width="*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                            <Setter Property="ToolTip" Value="{Binding TextPreview}"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Alert" Binding="{Binding AlertSent}" Width="60"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</Window>

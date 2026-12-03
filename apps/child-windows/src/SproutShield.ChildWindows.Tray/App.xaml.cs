@@ -70,6 +70,8 @@ public partial class App : Application
         services.AddSingleton<IScreenTextSource, UiAutomationTextSource>();
         services.AddSingleton<TrayScreenTextWorker>();
         services.AddSingleton<AppUsageTracker>();
+        services.AddSingleton<DebugLogService>();
+        services.AddSingleton<DebugWindow>();
         services.AddSingleton(sp =>
         {
             var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
@@ -144,15 +146,43 @@ public partial class App : Application
         var openItem = new ToolStripMenuItem("Open Settings");
         openItem.Click += (_, _) => ShowSettings();
 
+        var debugWindowItem = new ToolStripMenuItem("Open Debug Log");
+        debugWindowItem.Click += (_, _) => ShowDebugWindow();
+
+        var debugModeItem = new ToolStripMenuItem("Debug Mode")
+        {
+            CheckOnClick = true,
+            Checked = Services.GetRequiredService<DebugLogService>().IsEnabled,
+        };
+        debugModeItem.CheckedChanged += (_, _) =>
+        {
+            Services.GetRequiredService<DebugLogService>().SetEnabled(debugModeItem.Checked);
+        };
+
         var exitItem = new ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => Shutdown();
 
         contextMenu.Items.Add(openItem);
+        contextMenu.Items.Add(debugWindowItem);
+        contextMenu.Items.Add(debugModeItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(exitItem);
 
         _notifyIcon.ContextMenuStrip = contextMenu;
         _notifyIcon.DoubleClick += (_, _) => ShowSettings();
+    }
+
+    private static void ShowDebugWindow()
+    {
+        var existing = Application.Current.Windows.OfType<DebugWindow>().FirstOrDefault();
+        if (existing is not null)
+        {
+            existing.Activate();
+            return;
+        }
+        var window = Services.GetRequiredService<DebugWindow>();
+        window.Show();
+        window.Activate();
     }
 
     private static void ShowSettings()

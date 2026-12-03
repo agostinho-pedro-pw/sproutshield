@@ -54,4 +54,5 @@ public sealed class TraySettingsStore
 public sealed class TraySettings
 {
     public string ServerUrl { get; set; } = "http://localhost:8000";
+    public bool DebugModeEnabled { get; set; }
 }

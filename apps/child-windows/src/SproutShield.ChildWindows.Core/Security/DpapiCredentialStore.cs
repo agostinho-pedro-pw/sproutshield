@@ -6,11 +6,12 @@ using Microsoft.Extensions.Logging;
 namespace SproutShield.ChildWindows.Core.Security;
 
 /// <summary>
-/// Credential store that protects the pairing blob with Windows DPAPI for the current user
-/// and persists it to the local application data folder.
+/// Credential store that protects the pairing blob with Windows DPAPI at the local-machine
+/// scope and persists it to the local application data folder.
 ///
-/// This is a safe default on Windows: DPAPI handles key management and the data is only
-/// decryptable by the same Windows user profile that encrypted it.
+/// Local-machine scope lets both the tray app (running as the logged-in child) and the
+/// service (running as LocalSystem) decrypt the same credential file, which avoids
+/// re-pairing after service reinstalls.
 /// </summary>
 public sealed class DpapiCredentialStore : ICredentialStore
 {
@@ -34,7 +35,7 @@ public sealed class DpapiCredentialStore : ICredentialStore
         var bytes = Encoding.UTF8.GetBytes(json);
 
 #pragma warning disable CA1416 // Validate platform compatibility
-        var encrypted = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
+        var encrypted = ProtectedData.Protect(bytes, null, DataProtectionScope.LocalMachine);
 #pragma warning restore CA1416
 
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
@@ -55,7 +56,7 @@ public sealed class DpapiCredentialStore : ICredentialStore
             {
                 var encrypted = File.ReadAllBytes(_filePath);
 #pragma warning disable CA1416 // Validate platform compatibility
-                var decrypted = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+                var decrypted = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.LocalMachine);
 #pragma warning restore CA1416
                 var json = Encoding.UTF8.GetString(decrypted);
                 return JsonSerializer.Deserialize<CredentialSet>(json);
