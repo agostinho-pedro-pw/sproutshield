@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
-import type { ColDef, SortChangedEvent } from "ag-grid-community";
-import { CheckCircle, X, Ban } from "lucide-react";
+import type { ColDef, SelectionChangedEvent, SortChangedEvent } from "ag-grid-community";
+import { CheckCircle, X, Ban, Trash2 } from "lucide-react";
 import { api, Alert, Family } from "@/lib/api";
 import { formatCategory, formatRelative } from "@/lib/format";
 
@@ -96,7 +96,9 @@ export default function AlertsPage() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const [selectedGroup, setSelectedGroup] = useState<AlertGroup | null>(null);
+  const [selectedGroups, setSelectedGroups] = useState<AlertGroup[]>([]);
   const [acknowledging, setAcknowledging] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [familyId, setFamilyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -183,34 +185,83 @@ export default function AlertsPage() {
     return `${new Date(group.firstAt).toLocaleDateString()} ${first}–${last}`;
   }
 
+  async function refreshAlerts() {
+    if (!familyId) return;
+    const result = await api.listAlerts(familyId, {
+      skip: page * pageSize,
+      limit: pageSize,
+      q: q || undefined,
+      severity: severity === "all" ? undefined : severity,
+      device_id: deviceFilter === "all" ? undefined : deviceFilter,
+      unacknowledged_only: reviewFilter === "unreviewed" ? true : undefined,
+      confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
+      confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
+      from_date: fromDate || undefined,
+      to_date: toDate ? `${toDate}T23:59:59Z` : undefined,
+      sort_by: sortBy,
+      sort_order: sortOrder,
+    });
+    setAlerts(result.items);
+    setTotal(result.total);
+    setSelectedGroups([]);
+    window.dispatchEvent(new Event("sproutshield:alerts-updated"));
+  }
+
   async function acknowledgeGroup(group: AlertGroup) {
     if (!familyId) return;
     setAcknowledging(true);
     try {
-      await Promise.all(group.alerts.map((a) => api.acknowledgeAlert(familyId, a.id)));
-      const result = await api.listAlerts(familyId, {
-        skip: page * pageSize,
-        limit: pageSize,
-        q: q || undefined,
-        severity: severity === "all" ? undefined : severity,
-        device_id: deviceFilter === "all" ? undefined : deviceFilter,
-        unacknowledged_only: reviewFilter === "unreviewed" ? true : undefined,
-        confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
-        confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
-        from_date: fromDate || undefined,
-        to_date: toDate ? `${toDate}T23:59:59Z` : undefined,
-        sort_by: sortBy,
-        sort_order: sortOrder,
-      });
-      setAlerts(result.items);
-      setTotal(result.total);
+      await api.bulkAcknowledgeAlerts(familyId, group.alerts.map((a) => a.id));
+      await refreshAlerts();
       setSelectedGroup(null);
-      window.dispatchEvent(new Event("sproutshield:alerts-updated"));
     } catch (err: any) {
       setError(err.message);
     } finally {
       setAcknowledging(false);
     }
+  }
+
+  async function handleBulkAcknowledge(all: boolean) {
+    if (!familyId) return;
+    const ids = all ? undefined : selectedGroups.flatMap((g) => g.alerts.map((a) => a.id));
+    if (!all && (!ids || ids.length === 0)) return;
+    setBulkBusy(true);
+    setError("");
+    try {
+      await api.bulkAcknowledgeAlerts(familyId, ids);
+      setPage(0);
+      await refreshAlerts();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkDelete(all: boolean) {
+    if (!familyId) return;
+    const ids = all ? undefined : selectedGroups.flatMap((g) => g.alerts.map((a) => a.id));
+    if (!all && (!ids || ids.length === 0)) return;
+    const msg = all
+      ? "Delete ALL alerts for this family? This cannot be undone."
+      : `Delete ${ids!.length} selected alert${ids!.length === 1 ? "" : "s"}? This cannot be undone.`;
+    if (!confirm(msg)) return;
+    setBulkBusy(true);
+    setError("");
+    try {
+      await api.bulkDeleteAlerts(familyId, ids, all);
+      setSelectedGroup(null);
+      setPage(0);
+      await refreshAlerts();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function handleSelectionChanged(event: SelectionChangedEvent<AlertGroup>) {
+    setSelectedGroups(event.api.getSelectedRows());
   }
 
   function blockAppFromAlert(group: AlertGroup) {
@@ -450,6 +501,72 @@ export default function AlertsPage() {
       </div>
 
       <div className="card ag-theme-alpine">
+        {groupedAlerts.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "0.5rem",
+              marginBottom: "0.75rem",
+            }}
+          >
+            <span style={{ color: "var(--muted)", fontSize: "0.875rem" }}>
+              {selectedGroups.length > 0
+                ? `${selectedGroups.length} row${selectedGroups.length === 1 ? "" : "s"} selected`
+                : "Use checkboxes to select alerts, or apply to all."}
+            </span>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              {selectedGroups.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkAcknowledge(false)}
+                    style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                  >
+                    <CheckCircle size={14} />
+                    Mark selected reviewed
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkDelete(false)}
+                    style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                  >
+                    <Trash2 size={14} />
+                    Delete selected
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkAcknowledge(true)}
+                    style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                  >
+                    <CheckCircle size={14} />
+                    Mark all reviewed
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkDelete(true)}
+                    style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                  >
+                    <Trash2 size={14} />
+                    Delete all
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         {loading && alerts.length === 0 ? (
           <p>Loading…</p>
         ) : groupedAlerts.length === 0 ? (
@@ -460,10 +577,13 @@ export default function AlertsPage() {
             columnDefs={columnDefs}
             defaultColDef={{ sortable: true, filter: false, resizable: true }}
             pagination={false}
-            rowSelection={{ mode: "singleRow", checkboxes: false }}
+            rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false }}
             domLayout="autoHeight"
             onSortChanged={handleSortChanged}
-            onRowClicked={(event) => setSelectedGroup(event.data as AlertGroup)}
+            onSelectionChanged={handleSelectionChanged}
+            onRowClicked={(event) => {
+              if (event.data) setSelectedGroup(event.data as AlertGroup);
+            }}
           />
         )}
       </div>

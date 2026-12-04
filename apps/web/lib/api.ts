@@ -116,6 +116,16 @@ export const api = {
   },
   acknowledgeAlert: (familyId: string, alertId: string) =>
     fetchJson(`/api/v1/families/${familyId}/alerts/${alertId}/acknowledge`, { method: "PUT" }),
+  bulkAcknowledgeAlerts: (familyId: string, alertIds?: string[]) =>
+    fetchJson(`/api/v1/families/${familyId}/alerts/acknowledge`, {
+      method: "PUT",
+      body: JSON.stringify(alertIds ? { alert_ids: alertIds } : {}),
+    }),
+  bulkDeleteAlerts: (familyId: string, alertIds?: string[], deleteAll = false) =>
+    fetchJson(`/api/v1/families/${familyId}/alerts${deleteAll ? "?delete_all=true" : ""}`, {
+      method: "DELETE",
+      body: JSON.stringify(alertIds ? { alert_ids: alertIds } : {}),
+    }),
 
   // Usage
   getUsageSummary: (

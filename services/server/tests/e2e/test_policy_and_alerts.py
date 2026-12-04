@@ -136,3 +136,66 @@ def test_list_alerts_unacknowledged_only_filter(client):
     ).json()
     assert after_all["total"] == 1
     assert after_all["items"][0]["acknowledged_at"] is not None
+
+
+def test_bulk_acknowledge_and_delete_alerts(client):
+    parent_headers = _auth_header(client)
+    family_id = _create_family(client, parent_headers)
+    pair = _pair_device(client, parent_headers, family_id)
+    device_id = pair["device_id"]
+    device_headers = {"Authorization": f"Bearer {pair['access_token']}"}
+
+    ids = []
+    for i in range(3):
+        res = client.post(
+            f"/api/v1/devices/{device_id}/alerts",
+            json={"category": "bullying", "severity": "high", "summary": f"Alert {i}"},
+            headers=device_headers,
+        )
+        assert res.status_code == 201
+        ids.append(res.json()["id"])
+
+    # Bulk acknowledge first two
+    ack_res = client.put(
+        f"/api/v1/families/{family_id}/alerts/acknowledge",
+        json={"alert_ids": ids[:2]},
+        headers=parent_headers,
+    )
+    assert ack_res.status_code == 200
+    assert ack_res.json()["updated"] == 2
+
+    unack = client.get(
+        f"/api/v1/families/{family_id}/alerts?unacknowledged_only=true",
+        headers=parent_headers,
+    ).json()
+    assert unack["total"] == 1
+
+    # Bulk acknowledge remaining (all)
+    ack_all = client.put(
+        f"/api/v1/families/{family_id}/alerts/acknowledge",
+        json={},
+        headers=parent_headers,
+    )
+    assert ack_all.status_code == 200
+    assert ack_all.json()["updated"] == 1
+
+    # Bulk delete first one
+    del_one = client.request(
+        "DELETE",
+        f"/api/v1/families/{family_id}/alerts",
+        json={"alert_ids": [ids[0]]},
+        headers=parent_headers,
+    )
+    assert del_one.status_code == 200
+    assert del_one.json()["deleted"] == 1
+
+    # Bulk delete all remaining
+    del_all = client.delete(
+        f"/api/v1/families/{family_id}/alerts?delete_all=true",
+        headers=parent_headers,
+    )
+    assert del_all.status_code == 200
+    assert del_all.json()["deleted"] == 2
+
+    final = client.get(f"/api/v1/families/{family_id}/alerts", headers=parent_headers).json()
+    assert final["total"] == 0

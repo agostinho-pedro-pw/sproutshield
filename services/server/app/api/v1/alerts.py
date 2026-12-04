@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,10 @@ from app.crud import get_family
 from app.db.models import Alert, User
 
 router = APIRouter(prefix="/families", tags=["alerts"])
+
+
+class BulkAlertAction(BaseModel):
+    alert_ids: list[str] | None = None
 
 
 @router.get("/{family_id}/alerts")
@@ -114,3 +119,58 @@ def acknowledge_alert(
     alert.acknowledged_at = datetime.now()
     db.commit()
     return {"id": alert.id, "acknowledged_at": alert.acknowledged_at.isoformat()}
+
+
+@router.put("/{family_id}/alerts/acknowledge")
+def bulk_acknowledge_alerts(
+    family_id: str,
+    payload: BulkAlertAction | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    family = get_family(db, family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    query = db.query(Alert).filter(Alert.family_id == family_id, Alert.acknowledged_at.is_(None))
+    if payload and payload.alert_ids:
+        query = query.filter(Alert.id.in_(payload.alert_ids))
+
+    now = datetime.now()
+    updated = query.update({Alert.acknowledged_at: now}, synchronize_session=False)
+    db.commit()
+    return {"updated": updated}
+
+
+@router.delete("/{family_id}/alerts")
+def bulk_delete_alerts(
+    family_id: str,
+    payload: BulkAlertAction | None = None,
+    delete_all: bool = False,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    family = get_family(db, family_id)
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family not found")
+
+    member_ids = {m.user_id for m in family.members}
+    if current_user.id not in member_ids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    query = db.query(Alert).filter(Alert.family_id == family_id)
+    if payload and payload.alert_ids:
+        query = query.filter(Alert.id.in_(payload.alert_ids))
+    elif not delete_all:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide alert_ids or set delete_all=true",
+        )
+
+    deleted = query.delete(synchronize_session=False)
+    db.commit()
+    return {"deleted": deleted}
