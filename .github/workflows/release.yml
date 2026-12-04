@@ -165,3 +165,14 @@ jobs:
           prerelease: ${{ steps.resolve.outputs.prerelease == 'true' }}
           files: ./release/*
           fail_on_unmatched_files: true
+
+      - name: Prune old releases (keep latest 3 versioned)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          old_tags=$(gh release list --limit 100 --json tagName,createdAt \
+            | jq -r '[.[] | select(.tagName != "latest")] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName')
+          for tag in $old_tags; do
+            echo "Deleting old release $tag..."
+            gh release delete "$tag" --yes || true
+          done
