@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
 import type { ColDef, ICellRendererParams, SortChangedEvent } from "ag-grid-community";
@@ -18,7 +18,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { Eye, EyeOff, Ban, BarChart3, PieChart as PieChartIcon, Clock, Monitor, Layers, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Ban, BarChart3, PieChart as PieChartIcon, Clock, Monitor, Layers, Sparkles, ChevronDown, Users } from "lucide-react";
 import { api, Family, PolicyRule, UsageAppAggregate, UsageSummary } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { getAppCategory, getAppDisplayName, isLikelySystemProcess } from "@/lib/apps";
@@ -105,6 +105,19 @@ export default function UsagePage() {
   const [range, setRange] = useState<Range>("today");
   const [selectedChildId, setSelectedChildId] = useState<string>("all");
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
+  const [deviceMenuOpen, setDeviceMenuOpen] = useState(false);
+  const deviceMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!deviceMenuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (deviceMenuRef.current && !deviceMenuRef.current.contains(e.target as Node)) {
+        setDeviceMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [deviceMenuOpen]);
 
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -457,47 +470,155 @@ export default function UsagePage() {
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
-      <div className="card" style={{ marginBottom: "1rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+      <div className="card" style={{ marginBottom: "1rem", padding: "0.85rem 1rem" }}>
         <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Time range">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={range === opt.value ? "button" : "secondary"}
-                style={{ padding: "0.4rem 0.75rem", fontSize: "0.875rem" }}
-                onClick={() => {
-                  setRange(opt.value);
-                  setPage(0);
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
+          {/* Segmented range control */}
+          <div
+            role="group"
+            aria-label="Time range"
+            style={{
+              display: "inline-flex",
+              background: "var(--bg)",
+              padding: "0.2rem",
+              borderRadius: "0.5rem",
+              border: "1px solid var(--border)",
+              gap: "0.15rem",
+            }}
+          >
+            {RANGE_OPTIONS.map((opt) => {
+              const active = range === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setRange(opt.value);
+                    setPage(0);
+                  }}
+                  style={{
+                    padding: "0.35rem 0.7rem",
+                    fontSize: "0.85rem",
+                    borderRadius: "0.375rem",
+                    background: active ? "#ffffff" : "transparent",
+                    color: active ? "var(--text)" : "var(--muted)",
+                    fontWeight: active ? 600 : 500,
+                    boxShadow: active ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
 
+          {/* Child selector dropdown */}
           {children.length > 0 && (
-            <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Filter by child">
-              <span style={{ color: "var(--muted)", fontSize: "0.85rem", marginLeft: "0.25rem" }}>Child:</span>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+              <Users size={15} style={{ color: "var(--muted)" }} />
+              <select
+                aria-label="Filter by child"
+                value={selectedChildId}
+                onChange={(e) => selectChild(e.target.value)}
+                className="input"
+                style={{ width: "auto", minWidth: 135, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
+              >
+                <option value="all">Everyone</option>
+                {children.map((child) => (
+                  <option key={child.user_id} value={child.user_id}>
+                    {child.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Compact multi-select Devices dropdown */}
+          {availableDevices.length > 0 && (
+            <div ref={deviceMenuRef} style={{ position: "relative" }}>
               <button
                 type="button"
-                className={selectedChildId === "all" ? "button" : "secondary"}
-                style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
-                onClick={() => selectChild("all")}
+                className="secondary"
+                onClick={() => setDeviceMenuOpen((o) => !o)}
+                aria-expanded={deviceMenuOpen}
+                style={{ padding: "0.4rem 0.75rem", fontSize: "0.875rem" }}
               >
-                Everyone
+                <Monitor size={15} style={{ color: "var(--muted)" }} />
+                <span>
+                  {selectedDeviceIds.length === 0
+                    ? "All devices"
+                    : selectedDeviceIds.length === 1
+                    ? availableDevices.find((d) => d.id === selectedDeviceIds[0])?.name || "1 device"
+                    : `${selectedDeviceIds.length} devices`}
+                </span>
+                <ChevronDown size={14} style={{ color: "var(--muted)" }} />
               </button>
-              {children.map((child) => (
-                <button
-                  key={child.user_id}
-                  type="button"
-                  className={selectedChildId === child.user_id ? "button" : "secondary"}
-                  style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
-                  onClick={() => selectChild(child.user_id)}
+
+              {deviceMenuOpen && (
+                <div
+                  className="card"
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 0.35rem)",
+                    left: 0,
+                    minWidth: 220,
+                    padding: "0.5rem",
+                    zIndex: 40,
+                    boxShadow: "0 10px 25px rgba(0,0,0,0.12)",
+                  }}
                 >
-                  {child.name}
-                </button>
-              ))}
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.5rem",
+                      padding: "0.4rem 0.5rem",
+                      borderRadius: "0.375rem",
+                      cursor: "pointer",
+                      margin: 0,
+                      borderBottom: "1px solid var(--border)",
+                      marginBottom: "0.25rem",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedDeviceIds.length === 0}
+                      onChange={() => {
+                        setSelectedDeviceIds([]);
+                        setPage(0);
+                      }}
+                      style={{ width: "auto" }}
+                    />
+                    <span style={{ fontWeight: 600 }}>
+                      {selectedChildId === "all" ? "All devices" : "All child's devices"}
+                    </span>
+                  </label>
+                  {availableDevices.map((d) => {
+                    const checked = selectedDeviceIds.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          padding: "0.4rem 0.5rem",
+                          borderRadius: "0.375rem",
+                          cursor: "pointer",
+                          margin: 0,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleDevice(d.id)}
+                          style={{ width: "auto" }}
+                        />
+                        <span>{d.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -505,44 +626,12 @@ export default function UsagePage() {
             type="button"
             className="secondary"
             onClick={() => setShowSystem((s) => !s)}
-            style={{ marginLeft: "auto", padding: "0.4rem 0.75rem", fontSize: "0.875rem" }}
+            style={{ marginLeft: "auto", padding: "0.4rem 0.75rem", fontSize: "0.85rem", color: "var(--muted)" }}
           >
             {showSystem ? <Eye size={15} /> : <EyeOff size={15} />}
             {showSystem ? "Hide system apps" : `System apps (${systemCount})`}
           </button>
         </div>
-
-        {availableDevices.length > 0 && (
-          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Filter by devices">
-            <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Devices:</span>
-            <button
-              type="button"
-              className={selectedDeviceIds.length === 0 ? "button" : "secondary"}
-              style={{ padding: "0.3rem 0.65rem", fontSize: "0.82rem" }}
-              onClick={() => {
-                setSelectedDeviceIds([]);
-                setPage(0);
-              }}
-            >
-              {selectedChildId === "all" ? "All devices" : "All child's devices"}
-            </button>
-            {availableDevices.map((d) => {
-              const isSelected = selectedDeviceIds.includes(d.id);
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  className={isSelected ? "button" : "secondary"}
-                  style={{ padding: "0.3rem 0.65rem", fontSize: "0.82rem" }}
-                  onClick={() => toggleDevice(d.id)}
-                  aria-pressed={isSelected}
-                >
-                  {isSelected ? "✓ " : ""}{d.name}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {loading && !summary ? (
