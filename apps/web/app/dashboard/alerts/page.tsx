@@ -25,6 +25,7 @@ interface AlertGroup {
   firstAt: string;
   lastAt: string;
   count: number;
+  reviewed: boolean;
   alerts: Alert[];
 }
 
@@ -58,6 +59,7 @@ function groupAlerts(alerts: Alert[]): AlertGroup[] {
         firstAt: alert.created_at,
         lastAt: alert.created_at,
         count: 1,
+        reviewed: Boolean(alert.acknowledged_at),
         alerts: [alert],
       };
       groups.push(current);
@@ -65,6 +67,7 @@ function groupAlerts(alerts: Alert[]): AlertGroup[] {
       current.alerts.push(alert);
       current.lastAt = alert.created_at;
       current.count += 1;
+      current.reviewed = current.reviewed && Boolean(alert.acknowledged_at);
     }
   }
 
@@ -82,6 +85,7 @@ export default function AlertsPage() {
   const [pageSize, setPageSize] = useState(25);
 
   const [q, setQ] = useState("");
+  const [reviewFilter, setReviewFilter] = useState<"unreviewed" | "all">("unreviewed");
   const [severity, setSeverity] = useState<string>("all");
   const [deviceFilter, setDeviceFilter] = useState<string>("all");
   const [confidenceMin, setConfidenceMin] = useState("");
@@ -148,6 +152,7 @@ export default function AlertsPage() {
             q: q || undefined,
             severity: severity === "all" ? undefined : severity,
             device_id: deviceFilter === "all" ? undefined : deviceFilter,
+            unacknowledged_only: reviewFilter === "unreviewed" ? true : undefined,
             confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
             confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
             from_date: fromDate || undefined,
@@ -167,7 +172,7 @@ export default function AlertsPage() {
       }
     }
     load();
-  }, [familyId, page, pageSize, q, severity, deviceFilter, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
+  }, [familyId, page, pageSize, q, reviewFilter, severity, deviceFilter, confidenceMin, confidenceMax, fromDate, toDate, sortBy, sortOrder]);
 
   const groupedAlerts = useMemo(() => groupAlerts(alerts), [alerts]);
 
@@ -187,6 +192,9 @@ export default function AlertsPage() {
         skip: page * pageSize,
         limit: pageSize,
         q: q || undefined,
+        severity: severity === "all" ? undefined : severity,
+        device_id: deviceFilter === "all" ? undefined : deviceFilter,
+        unacknowledged_only: reviewFilter === "unreviewed" ? true : undefined,
         confidence_min: confidenceMin ? parseFloat(confidenceMin) / 100 : undefined,
         confidence_max: confidenceMax ? parseFloat(confidenceMax) / 100 : undefined,
         from_date: fromDate || undefined,
@@ -254,6 +262,17 @@ export default function AlertsPage() {
         valueFormatter: (p: any) => deviceNameMap[p.value] || p.value.slice(0, 8),
       },
       {
+        headerName: "Status",
+        field: "reviewed",
+        width: 125,
+        sortable: false,
+        valueFormatter: (p: any) => (p.value ? "Reviewed" : "Needs review"),
+        cellStyle: (p: any) =>
+          p.value
+            ? { backgroundColor: "#dcfce7", color: "#166534", fontWeight: 600 }
+            : { backgroundColor: "#fef3c7", color: "#92400e", fontWeight: 600 },
+      },
+      {
         headerName: "Occurrences",
         field: "count",
         width: 120,
@@ -309,10 +328,29 @@ export default function AlertsPage() {
 
       <div className="card" style={{ marginBottom: "1rem" }}>
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginBottom: "0.75rem" }}>
+          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Review status filter">
+            <button
+              type="button"
+              className={reviewFilter === "unreviewed" ? "button" : "secondary"}
+              style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+              onClick={() => { setReviewFilter("unreviewed"); setPage(0); }}
+            >
+              Needs review
+            </button>
+            <button
+              type="button"
+              className={reviewFilter === "all" ? "button" : "secondary"}
+              style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+              onClick={() => { setReviewFilter("all"); setPage(0); }}
+            >
+              All alerts
+            </button>
+          </div>
           <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Severity filter">
             {[
               { value: "all", label: "All severities" },
               { value: "high", label: "High" },
+              { value: "review", label: "Review" },
               { value: "medium", label: "Medium" },
               { value: "low", label: "Low" },
             ].map((opt) => (
@@ -525,15 +563,19 @@ export default function AlertsPage() {
             <p style={{ fontSize: "1rem", marginBottom: "1rem" }}>{selectedGroup.summary}</p>
 
             <div style={{ color: "var(--muted)", fontSize: "0.9rem", marginBottom: "1rem" }}>
+              <div>Status: <strong>{selectedGroup.reviewed ? "Reviewed" : "Needs review"}</strong></div>
               <div>Device: {deviceNameMap[selectedGroup.deviceId] || selectedGroup.deviceId.slice(0, 8)}</div>
               <div>Confidence: {formatConfidence(selectedGroup.confidence)}</div>
               <div>Occurrences: {selectedGroup.count}</div>
             </div>
 
             <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
-              <button onClick={() => acknowledgeGroup(selectedGroup)} disabled={acknowledging}>
+              <button
+                onClick={() => acknowledgeGroup(selectedGroup)}
+                disabled={acknowledging || selectedGroup.reviewed}
+              >
                 <CheckCircle size={16} />
-                {acknowledging ? "Saving…" : "Mark reviewed"}
+                {selectedGroup.reviewed ? "Reviewed" : acknowledging ? "Saving…" : "Mark as reviewed"}
               </button>
               <button className="secondary" onClick={() => blockAppFromAlert(selectedGroup)}>
                 <Ban size={16} />
