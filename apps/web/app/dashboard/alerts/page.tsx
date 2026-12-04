@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AgGridReact } from "ag-grid-react";
 import type { ColDef, SelectionChangedEvent, SortChangedEvent } from "ag-grid-community";
-import { CheckCircle, X, Ban, Trash2 } from "lucide-react";
+import { CheckCircle, X, Ban, Trash2, SlidersHorizontal } from "lucide-react";
 import { api, Alert, Family } from "@/lib/api";
 import { formatCategory, formatRelative } from "@/lib/format";
 
@@ -88,6 +88,7 @@ export default function AlertsPage() {
   const [reviewFilter, setReviewFilter] = useState<"unreviewed" | "all">("unreviewed");
   const [severity, setSeverity] = useState<string>("all");
   const [deviceFilter, setDeviceFilter] = useState<string>("all");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [confidenceMin, setConfidenceMin] = useState("");
   const [confidenceMax, setConfidenceMax] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -274,18 +275,18 @@ export default function AlertsPage() {
         headerName: "Time",
         field: "firstAt",
         valueFormatter: (p: any) => formatGroupTime(p.data),
-        width: 200,
+        width: 165,
       },
       {
         headerName: "Category",
         field: "category",
-        width: 150,
+        width: 125,
         valueFormatter: (p: any) => formatCategory(p.value),
       },
       {
         headerName: "Severity",
         field: "severity",
-        width: 110,
+        width: 90,
         cellStyle: (p: any) => {
           const severity = p.value as string;
           const backgroundColor =
@@ -300,34 +301,34 @@ export default function AlertsPage() {
         },
       },
       {
-        headerName: "Confidence",
+        headerName: "Conf.",
         field: "confidence",
-        width: 120,
+        width: 80,
         valueFormatter: (p: any) => formatConfidence(p.value),
       },
-      { headerName: "Summary", field: "summary", flex: 1 },
+      { headerName: "Summary", field: "summary", flex: 1, minWidth: 200 },
       {
         headerName: "Device",
         field: "deviceId",
-        width: 140,
+        width: 120,
         valueFormatter: (p: any) => deviceNameMap[p.value] || p.value.slice(0, 8),
       },
       {
         headerName: "Status",
-        field: "reviewed",
-        width: 125,
+        colId: "status",
+        width: 115,
         sortable: false,
-        valueFormatter: (p: any) => (p.value ? "Reviewed" : "Needs review"),
+        valueGetter: (p: any) => (p.data?.reviewed ? "Reviewed" : "Needs review"),
         cellStyle: (p: any) =>
-          p.value
+          p.data?.reviewed
             ? { backgroundColor: "#dcfce7", color: "#166534", fontWeight: 600 }
             : { backgroundColor: "#fef3c7", color: "#92400e", fontWeight: 600 },
       },
       {
-        headerName: "Occurrences",
+        headerName: "Count",
         field: "count",
-        width: 120,
-        valueFormatter: (p: any) => (p.value > 1 ? `${p.value} times` : "Once"),
+        width: 85,
+        valueFormatter: (p: any) => (p.value > 1 ? `${p.value}×` : "1×"),
       },
     ],
     [deviceNameMap]
@@ -377,127 +378,166 @@ export default function AlertsPage() {
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
-      <div className="card" style={{ marginBottom: "1rem" }}>
-        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginBottom: "0.75rem" }}>
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Review status filter">
-            <button
-              type="button"
-              className={reviewFilter === "unreviewed" ? "button" : "secondary"}
-              style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
-              onClick={() => { setReviewFilter("unreviewed"); setPage(0); }}
-            >
-              Needs review
-            </button>
-            <button
-              type="button"
-              className={reviewFilter === "all" ? "button" : "secondary"}
-              style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
-              onClick={() => { setReviewFilter("all"); setPage(0); }}
-            >
-              All alerts
-            </button>
-          </div>
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Severity filter">
+      <div className="card" style={{ marginBottom: "1rem", padding: "0.85rem 1rem" }}>
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
+          {/* Segmented review status control */}
+          <div
+            role="group"
+            aria-label="Review status filter"
+            style={{
+              display: "inline-flex",
+              background: "var(--bg)",
+              padding: "0.2rem",
+              borderRadius: "0.5rem",
+              border: "1px solid var(--border)",
+              gap: "0.15rem",
+            }}
+          >
             {[
-              { value: "all", label: "All severities" },
-              { value: "high", label: "High" },
-              { value: "review", label: "Review" },
-              { value: "medium", label: "Medium" },
-              { value: "low", label: "Low" },
-            ].map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={severity === opt.value ? "button" : "secondary"}
-                style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
-                onClick={() => { setSeverity(opt.value); setPage(0); }}
-              >
-                {opt.label}
-              </button>
-            ))}
+              { value: "unreviewed" as const, label: "Needs review" },
+              { value: "all" as const, label: "All alerts" },
+            ].map((opt) => {
+              const active = reviewFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => { setReviewFilter(opt.value); setPage(0); }}
+                  style={{
+                    padding: "0.35rem 0.7rem",
+                    fontSize: "0.85rem",
+                    borderRadius: "0.375rem",
+                    background: active ? "#ffffff" : "transparent",
+                    color: active ? "var(--text)" : "var(--muted)",
+                    fontWeight: active ? 600 : 500,
+                    boxShadow: active ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
+
+          <select
+            aria-label="Filter by severity"
+            value={severity}
+            onChange={(e) => { setSeverity(e.target.value); setPage(0); }}
+            className="input"
+            style={{ width: "auto", minWidth: 135, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
+          >
+            <option value="all">All severities</option>
+            <option value="high">High</option>
+            <option value="review">Review</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+
           <select
             aria-label="Filter alerts by device"
             value={deviceFilter}
             onChange={(e) => { setDeviceFilter(e.target.value); setPage(0); }}
             className="input"
-            style={{ width: "auto", minWidth: 160 }}
+            style={{ width: "auto", minWidth: 145, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
           >
             <option value="all">All devices</option>
             {family?.devices.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>
-        </div>
-        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div style={{ flex: "1 1 220px", minWidth: 180 }}>
-            <label htmlFor="alert-search" style={{ fontSize: "0.8rem" }}>Search</label>
-            <input
-              id="alert-search"
-              type="text"
-              placeholder="Text, category, device…"
-              value={q}
-              onChange={(e) => { setQ(e.target.value); setPage(0); }}
-              className="input"
-            />
-          </div>
-          <div style={{ flex: "0 1 110px", minWidth: 90 }}>
-            <label htmlFor="conf-min" style={{ fontSize: "0.8rem" }}>Min conf %</label>
-            <input
-              id="conf-min"
-              type="number"
-              min={0}
-              max={100}
-              placeholder="0"
-              value={confidenceMin}
-              onChange={(e) => { setConfidenceMin(e.target.value); setPage(0); }}
-              className="input"
-            />
-          </div>
-          <div style={{ flex: "0 1 110px", minWidth: 90 }}>
-            <label htmlFor="conf-max" style={{ fontSize: "0.8rem" }}>Max conf %</label>
-            <input
-              id="conf-max"
-              type="number"
-              min={0}
-              max={100}
-              placeholder="100"
-              value={confidenceMax}
-              onChange={(e) => { setConfidenceMax(e.target.value); setPage(0); }}
-              className="input"
-            />
-          </div>
-          <div style={{ flex: "0 1 170px", minWidth: 140 }}>
-            <label htmlFor="from-date" style={{ fontSize: "0.8rem" }}>From</label>
-            <input
-              id="from-date"
-              type="date"
-              value={fromDate}
-              onChange={(e) => { setFromDate(e.target.value); setPage(0); }}
-              className="input"
-            />
-          </div>
-          <div style={{ flex: "0 1 170px", minWidth: 140 }}>
-            <label htmlFor="to-date" style={{ fontSize: "0.8rem" }}>To</label>
-            <input
-              id="to-date"
-              type="date"
-              value={toDate}
-              onChange={(e) => { setToDate(e.target.value); setPage(0); }}
-              className="input"
-            />
-          </div>
-          <div style={{ flex: "0 0 auto" }}>
+
+          <input
+            id="alert-search"
+            type="text"
+            placeholder="Search alerts…"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }}
+            className="input"
+            style={{ flex: "1 1 180px", minWidth: 160, maxWidth: 280, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
+          />
+
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setShowMoreFilters((v) => !v)}
+            style={{ marginLeft: "auto", padding: "0.4rem 0.75rem", fontSize: "0.85rem", color: "var(--muted)" }}
+          >
+            <SlidersHorizontal size={14} />
+            {showMoreFilters ? "Hide filters" : "More filters"}
+          </button>
+
+          {hasFilters && (
             <button
               type="button"
               className="secondary"
               onClick={clearFilters}
-              disabled={!hasFilters}
+              style={{ padding: "0.4rem 0.7rem", fontSize: "0.85rem" }}
             >
-              Clear filters
+              Clear
             </button>
-          </div>
+          )}
         </div>
+
+        {showMoreFilters && (
+          <div
+            style={{
+              display: "flex",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+              alignItems: "flex-end",
+              marginTop: "0.75rem",
+              paddingTop: "0.75rem",
+              borderTop: "1px solid var(--border)",
+            }}
+          >
+            <div style={{ flex: "0 1 110px", minWidth: 90 }}>
+              <label htmlFor="conf-min" style={{ fontSize: "0.8rem" }}>Min conf %</label>
+              <input
+                id="conf-min"
+                type="number"
+                min={0}
+                max={100}
+                placeholder="0"
+                value={confidenceMin}
+                onChange={(e) => { setConfidenceMin(e.target.value); setPage(0); }}
+                className="input"
+              />
+            </div>
+            <div style={{ flex: "0 1 110px", minWidth: 90 }}>
+              <label htmlFor="conf-max" style={{ fontSize: "0.8rem" }}>Max conf %</label>
+              <input
+                id="conf-max"
+                type="number"
+                min={0}
+                max={100}
+                placeholder="100"
+                value={confidenceMax}
+                onChange={(e) => { setConfidenceMax(e.target.value); setPage(0); }}
+                className="input"
+              />
+            </div>
+            <div style={{ flex: "0 1 165px", minWidth: 140 }}>
+              <label htmlFor="from-date" style={{ fontSize: "0.8rem" }}>From</label>
+              <input
+                id="from-date"
+                type="date"
+                value={fromDate}
+                onChange={(e) => { setFromDate(e.target.value); setPage(0); }}
+                className="input"
+              />
+            </div>
+            <div style={{ flex: "0 1 165px", minWidth: 140 }}>
+              <label htmlFor="to-date" style={{ fontSize: "0.8rem" }}>To</label>
+              <input
+                id="to-date"
+                type="date"
+                value={toDate}
+                onChange={(e) => { setToDate(e.target.value); setPage(0); }}
+                className="input"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="card ag-theme-alpine">
@@ -595,15 +635,16 @@ export default function AlertsPage() {
         <div>
           Page <strong>{page + 1}</strong> of <strong>{totalPages}</strong> — {total} total
         </div>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <button onClick={() => setPage(0)} disabled={page === 0}>First</button>
-          <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Previous</button>
-          <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Next</button>
-          <button onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}>Last</button>
+        <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage(0)} disabled={page === 0}>First</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Previous</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Next</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}>Last</button>
           <select
             value={pageSize}
             onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(0); }}
             className="input"
+            style={{ width: "auto", padding: "0.35rem 0.6rem", fontSize: "0.85rem" }}
           >
             {PAGE_SIZE_OPTIONS.map((s) => (
               <option key={s} value={s}>{s} / page</option>
