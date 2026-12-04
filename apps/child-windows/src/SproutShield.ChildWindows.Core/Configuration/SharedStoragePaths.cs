@@ -30,6 +30,7 @@ public static class SharedStoragePaths
 
     public static string CredentialsFilePath => Path.Combine(BaseDirectory, "credentials.bin");
     public static string AlertsDatabasePath => Path.Combine(BaseDirectory, "alerts.db");
+    public static string SettingsFilePath => Path.Combine(BaseDirectory, "settings.json");
 
     /// <summary>
     /// Migrates a file from the legacy per-user LocalApplicationData location to

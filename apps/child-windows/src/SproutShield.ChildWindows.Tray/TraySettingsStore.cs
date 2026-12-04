@@ -1,10 +1,14 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using SproutShield.ChildWindows.Core.Configuration;
 
 namespace SproutShield.ChildWindows.Tray;
 
 /// <summary>
-/// Persistent tray app settings stored in %LOCALAPPDATA%\SproutShield\child-windows\settings.json.
+/// Persistent tray app settings stored in %PROGRAMDATA%\SproutShield\child-windows\settings.json
+/// so all Windows user accounts on the PC (parent admin setup and child standard account)
+/// share the same ServerUrl.
 /// </summary>
 public sealed class TraySettingsStore
 {
@@ -18,16 +22,14 @@ public sealed class TraySettingsStore
 
     public static TraySettingsStore Default()
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var directory = Path.Combine(localAppData, "SproutShield", "child-windows");
-        Directory.CreateDirectory(directory);
-        return new TraySettingsStore(Path.Combine(directory, "settings.json"));
+        SharedStoragePaths.MigrateFromLocalAppData("settings.json");
+        return new TraySettingsStore(SharedStoragePaths.SettingsFilePath);
     }
 
     public TraySettings Load()
     {
         if (!File.Exists(_path))
-            return new TraySettings();
+            return new TraySettings { ServerUrl = ReadServiceBaseUrlFallback() ?? "http://localhost:8000" };
 
         try
         {
@@ -37,6 +39,23 @@ public sealed class TraySettingsStore
         catch
         {
             return new TraySettings();
+        }
+    }
+
+    private static string? ReadServiceBaseUrlFallback()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+            if (!File.Exists(path))
+                return null;
+            var node = JsonNode.Parse(File.ReadAllText(path));
+            var url = node?["SproutShield"]?["BaseUrl"]?.GetValue<string>();
+            return string.IsNullOrWhiteSpace(url) ? null : url;
+        }
+        catch
+        {
+            return null;
         }
     }
 
