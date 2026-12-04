@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SproutShield — Free, open-source parental controls</title>
+  <meta name="description" content="SproutShield is a free, open-source parental control platform that helps families protect children online without spying on them.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="logo" href="/sproutshield/">
+        <span class="logo-icon">🌱🛡️</span>
+        <span>SproutShield</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#docs">Docs</a>
+        <a class="btn btn-secondary" href="https://github.com/jodendaal/sproutshield">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1>Grow safe. Stay connected.</h1>
+        <p class="lead">
+          SproutShield is a <strong>free, open-source parental control platform</strong> that helps families protect children from online threats — without spying on them.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/jodendaal/sproutshield/releases">Get the apps</a>
+          <a class="btn btn-secondary" href="https://github.com/jodendaal/sproutshield">View on GitHub</a>
+        </div>
+        <p class="hero-note">
+          Core safety features are free forever. Self-hostable. Auditable. Built for real families.
+        </p>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="container">
+        <h2>What SproutShield does</h2>
+        <div class="feature-grid">
+          <div class="feature">
+            <div class="feature-icon">📱</div>
+            <h3>App blocking</h3>
+            <p>Block apps on your child's Android device from a simple parent dashboard.</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">⚠️</div>
+            <h3>Risk alerts</h3>
+            <p>Get notified when something concerning happens — from blocked app attempts to optional LLM-powered risk analysis.</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">📍</div>
+            <h3>Location awareness</h3>
+            <p>See where your child's device has checked in, with privacy-first data handling.</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">🏠</div>
+            <h3>Self-hosted by default</h3>
+            <p>Your data stays on your own server or home network. No mandatory cloud. No surveillance business model.</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">🔓</div>
+            <h3>Open source</h3>
+            <p>MIT-licensed code anyone can inspect, improve, and self-host. Contributions welcome.</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">🧠</div>
+            <h3>Optional AI</h3>
+            <p>Plug in your own local Ollama model or LiteLLM proxy for smarter risk classification.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="download" id="download">
+      <div class="container">
+        <h2>Try the MVP</h2>
+        <p>
+          The minimum viable product is ready for testing. Download the Android app, run the Docker stack, and pair a device.
+        </p>
+        <div class="download-actions">
+          <a class="btn btn-primary" href="https://github.com/jodendaal/sproutshield/releases">Download latest release</a>
+          <a class="btn btn-secondary" href="https://github.com/jodendaal/sproutshield/blob/main/docs/REAL_DEVICE_TEST.md">Real-device test guide</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="docs" id="docs">
+      <div class="container">
+        <h2>Documentation</h2>
+        <div class="doc-grid">
+          <a class="doc-card" href="https://github.com/jodendaal/sproutshield/blob/main/docs/SETUP.md">
+            <h3>Setup guide</h3>
+            <p>Get the backend and dashboard running with Docker Compose.</p>
+          </a>
+          <a class="doc-card" href="https://github.com/jodendaal/sproutshield/blob/main/docs/REAL_DEVICE_TEST.md">
+            <h3>Real-device test</h3>
+            <p>Step-by-step Android pairing and blocking walkthrough.</p>
+          </a>
+          <a class="doc-card" href="https://github.com/jodendaal/sproutshield/blob/main/docs/ARCHITECTURE.md">
+            <h3>Architecture</h3>
+            <p>How the Android app, dashboard, backend, and optional LLM fit together.</p>
+          </a>
+          <a class="doc-card" href="https://github.com/jodendaal/sproutshield/blob/main/docs/LLM_INTEGRATION.md">
+            <h3>LLM integration</h3>
+            <p>Connect local Ollama or a LiteLLM proxy for risk analysis.</p>
+          </a>
+          <a class="doc-card" href="https://github.com/jodendaal/sproutshield/blob/main/CONTRIBUTING.md">
+            <h3>Contribute</h3>
+            <p>Join the project. We have guidance for human and AI contributors.</p>
+          </a>
+          <a class="doc-card" href="https://github.com/jodendaal/sproutshield/blob/main/SECURITY.md">
+            <h3>Security</h3>
+            <p>Report vulnerabilities and read our self-hosting security practices.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="mission">
+      <div class="container">
+        <h2>Our belief</h2>
+        <blockquote>
+          “Every parent should be able to protect their child online, regardless of income.”
+        </blockquote>
+        <p>
+          SproutShield will always keep its core safety features free and open source. If you can help with hosting, security audits, or sponsorship, we'd love to hear from you.
+        </p>
+        <a class="btn btn-secondary" href="https://github.com/jodendaal/sproutshield/issues">Open an issue</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        <strong>SproutShield</strong> is an open-source project by
+        <a href="https://github.com/jodendaal">jodendaal</a> and contributors.
+        Licensed under the <a href="https://github.com/jodendaal/sproutshield/blob/main/LICENSE">MIT License</a>.
+      </p>
+      <p>
+        <a href="https://github.com/jodendaal/sproutshield">GitHub</a> ·
+        <a href="https://github.com/jodendaal/sproutshield/releases">Releases</a> ·
+        <a href="https://github.com/jodendaal/sproutshield/issues">Issues</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
