@@ -54,16 +54,28 @@ public static class Program
             return new SqliteOfflineAlertStore(dbPath, logger);
         });
         builder.Services.AddSingleton<IAlertReporter, AlertReporter>();
-        builder.Services.AddSingleton<TextRiskAnalyzer?>(sp =>
+        builder.Services.AddSingleton<ITextRiskAnalyzer>(sp =>
         {
-            var logger = sp.GetService<ILogger<TextRiskAnalyzer>>();
+            var analyzers = new List<ITextRiskAnalyzer>();
             var modelPath = Path.Combine(AppContext.BaseDirectory, "keeper");
-            return TextRiskAnalyzer.Create(modelPath, logger);
+
+            var keeperLogger = sp.GetService<ILogger<TextRiskAnalyzer>>();
+            var keeper = TextRiskAnalyzer.Create(modelPath, keeperLogger);
+            if (keeper is not null)
+                analyzers.Add(keeper);
+
+            var toxicLogger = sp.GetService<ILogger<ToxicityRiskAnalyzer>>();
+            var toxic = ToxicityRiskAnalyzer.Create(modelPath, toxicLogger);
+            if (toxic is not null)
+                analyzers.Add(toxic);
+
+            analyzers.Add(new SafetyPatternAnalyzer());
+            return new CompositeTextRiskAnalyzer(analyzers);
         });
         builder.Services.AddSingleton<IScreenTextSource, NoOpScreenTextSource>();
         builder.Services.AddSingleton<ScreenTextAnalyzer>(sp =>
         {
-            var analyzer = sp.GetService<TextRiskAnalyzer?>();
+            var analyzer = sp.GetService<ITextRiskAnalyzer>();
             var textSource = sp.GetRequiredService<IScreenTextSource>();
             var reporter = sp.GetRequiredService<IAlertReporter>();
             var logger = sp.GetService<ILogger<ScreenTextAnalyzer>>();

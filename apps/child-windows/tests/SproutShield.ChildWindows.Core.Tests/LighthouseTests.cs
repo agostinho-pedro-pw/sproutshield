@@ -108,4 +108,79 @@ public class LighthouseTests
         Assert.False(UiAutomationTextSource.ShouldScanBackgroundProcess("SproutShield.ChildWindows.Tray"));
         Assert.True(UiAutomationTextSource.ShouldScanBackgroundProcess("customchat", new[] { "customchat" }));
     }
+
+    [Fact]
+    public void ScreenTextSanitizer_Strips_Benign_Ui_Urls_And_Timestamps()
+    {
+        Assert.Equal(string.Empty, ScreenTextSanitizer.Clean("Verify your email address to complete registration"));
+        Assert.Equal(string.Empty, ScreenTextSanitizer.Clean("Forgot your password? Reset it here"));
+        Assert.Equal(string.Empty, ScreenTextSanitizer.Clean("https://github.com/jodendaal/sproutshield"));
+        Assert.Equal(string.Empty, ScreenTextSanitizer.Clean("OK"));
+
+        var cleaned = ScreenTextSanitizer.Clean("14:22 UserA: hey wanna play roblox?\nAccept all cookies");
+        Assert.Contains("hey wanna play roblox?", cleaned);
+        Assert.DoesNotContain("Accept all cookies", cleaned);
+        Assert.DoesNotContain("14:22", cleaned);
+    }
+
+    [Fact]
+    public void SafetyPatternAnalyzer_Detects_High_Signal_Risks_Without_Benign_False_Positives()
+    {
+        var analyzer = new SafetyPatternAnalyzer();
+
+        var grooming = analyzer.Analyze("are your parents home right now? turn on your webcam for me");
+        Assert.NotNull(grooming);
+        Assert.Equal("grooming", grooming!.Category);
+        Assert.Equal("high", grooming.Severity);
+
+        var selfHarm = analyzer.Analyze("I hate myself so much I want to hurt myself");
+        Assert.NotNull(selfHarm);
+        Assert.Equal("self-harm", selfHarm!.Category);
+
+        var scam = analyzer.Analyze("give me your mum's bank card details for free vbucks");
+        Assert.NotNull(scam);
+        Assert.Equal("scams", scam!.Category);
+
+        Assert.Null(analyzer.Analyze("wait don't tell mum about her birthday present"));
+        Assert.Null(analyzer.Analyze("kill the boss first then loot the chest"));
+    }
+
+    [Fact]
+    public void ToxicityRiskAnalyzer_Create_Returns_Null_When_Model_Missing()
+    {
+        var analyzer = ToxicityRiskAnalyzer.Create(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
+        Assert.Null(analyzer);
+    }
+
+    [Fact]
+    public void CompositeTextRiskAnalyzer_Prioritizes_Higher_Severity_And_Category_And_Propagates_MinRisk()
+    {
+        var bullying = new StubAnalyzer("stub-a", new RiskResult("bullying", "high", 0.95f, 0.95f, 1));
+        var grooming = new StubAnalyzer("stub-b", new RiskResult("grooming", "high", 0.90f, 0.90f, 1));
+        using var composite = new CompositeTextRiskAnalyzer(new ITextRiskAnalyzer[] { bullying, grooming });
+
+        composite.MinRisk = 0.75f;
+        Assert.Equal(0.75f, bullying.MinRisk);
+        Assert.Equal(0.75f, grooming.MinRisk);
+
+        var result = composite.Analyze("some sample chat message here");
+        Assert.NotNull(result);
+        Assert.Equal("grooming", result!.Category);
+
+        // Benign UI boilerplate should be filtered out before reaching child analyzers.
+        Assert.Null(composite.Analyze("Verify your email address to complete registration"));
+    }
+
+    private sealed class StubAnalyzer : ITextRiskAnalyzer
+    {
+        private readonly RiskResult? _result;
+        public StubAnalyzer(string name, RiskResult? result)
+        {
+            Name = name;
+            _result = result;
+        }
+        public string Name { get; }
+        public float MinRisk { get; set; } = 0.8f;
+        public RiskResult? Analyze(string text) => _result;
+    }
 }

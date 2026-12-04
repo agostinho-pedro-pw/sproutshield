@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Repo = "Prosperitytech/lighthouse-keeper"
+$ToxicRepo = "minuva/MiniLMv2-toxic-jigsaw-onnx"
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
@@ -22,5 +23,9 @@ Invoke-WebRequest -Uri "https://huggingface.co/$Repo/resolve/main/keeper.spm" -O
 }
 "@ | Set-Content -Path "$OutputDir\keeper.json" -Encoding UTF8
 
+Write-Host "Downloading MiniLMv2-toxic-jigsaw-onnx (Apache 2.0) into $OutputDir..."
+Invoke-WebRequest -Uri "https://huggingface.co/$ToxicRepo/resolve/main/model_optimized_quantized.onnx" -OutFile "$OutputDir\toxic.onnx" -UseBasicParsing
+Invoke-WebRequest -Uri "https://huggingface.co/$ToxicRepo/resolve/main/vocab.txt" -OutFile "$OutputDir\toxic-vocab.txt" -UseBasicParsing
+
 Write-Host "Done. Files:"
-Get-ChildItem "$OutputDir\keeper.*" | Select-Object Name, Length
+Get-ChildItem "$OutputDir\keeper.*", "$OutputDir\toxic*" | Select-Object Name, Length

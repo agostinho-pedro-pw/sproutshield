@@ -12,7 +12,7 @@ namespace SproutShield.ChildWindows.Core.ML;
 /// </summary>
 public sealed class ScreenTextAnalyzer : IDisposable
 {
-    private readonly TextRiskAnalyzer? _analyzer;
+    private readonly ITextRiskAnalyzer? _analyzer;
     private readonly IScreenTextSource _textSource;
     private readonly IAlertReporter _alertReporter;
     private readonly ILogger<ScreenTextAnalyzer>? _logger;
@@ -26,7 +26,7 @@ public sealed class ScreenTextAnalyzer : IDisposable
     private bool _screenOn = true;
 
     public ScreenTextAnalyzer(
-        TextRiskAnalyzer? analyzer,
+        ITextRiskAnalyzer? analyzer,
         IScreenTextSource textSource,
         IAlertReporter alertReporter,
         ILogger<ScreenTextAnalyzer>? logger = null)

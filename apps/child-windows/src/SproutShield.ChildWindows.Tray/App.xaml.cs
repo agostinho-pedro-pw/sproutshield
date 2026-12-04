@@ -133,10 +133,23 @@ public partial class App : Application
 
             try
             {
-                info.Analyzer = TextRiskAnalyzer.Create(modelPath);
-                info.Loaded = info.Analyzer is not null;
-                if (info.Analyzer is null)
-                    info.ErrorMessage = "Model files were found but could not be initialized.";
+                var analyzers = new List<ITextRiskAnalyzer>();
+                var keeper = TextRiskAnalyzer.Create(modelPath);
+                if (keeper is not null)
+                    analyzers.Add(keeper);
+
+                var toxic = ToxicityRiskAnalyzer.Create(modelPath);
+                if (toxic is not null)
+                    analyzers.Add(toxic);
+
+                analyzers.Add(new SafetyPatternAnalyzer());
+
+                var composite = new CompositeTextRiskAnalyzer(analyzers);
+                info.Analyzer = composite;
+                info.Loaded = keeper is not null || toxic is not null;
+                info.ActiveAnalyzers = string.Join(", ", analyzers.Select(a => a.Name));
+                if (!info.Loaded)
+                    info.ErrorMessage = "ONNX model files not found; running safety pattern rules only.";
             }
             catch (Exception ex)
             {
@@ -145,7 +158,8 @@ public partial class App : Application
 
             return info;
         });
-        services.AddSingleton<TextRiskAnalyzer?>(sp => sp.GetRequiredService<ModelLoadInfo>().Analyzer);
+        services.AddSingleton<ITextRiskAnalyzer>(sp =>
+            sp.GetRequiredService<ModelLoadInfo>().Analyzer ?? new CompositeTextRiskAnalyzer(new[] { new SafetyPatternAnalyzer() }));
         services.AddSingleton<PairingViewModel>();
         services.AddSingleton<MainWindow>();
 

@@ -19,7 +19,7 @@ namespace SproutShield.ChildWindows.Tray;
 /// </summary>
 public sealed class TrayScreenTextWorker : IDisposable
 {
-    private readonly TextRiskAnalyzer? _analyzer;
+    private readonly ITextRiskAnalyzer? _analyzer;
     private readonly IScreenTextSource _textSource;
     private readonly IAlertReporter _alertReporter;
     private readonly DebugLogService _debugLog;
@@ -37,7 +37,7 @@ public sealed class TrayScreenTextWorker : IDisposable
     private volatile bool _isSuspended;
 
     public TrayScreenTextWorker(
-        TextRiskAnalyzer? analyzer,
+        ITextRiskAnalyzer? analyzer,
         IScreenTextSource textSource,
         IAlertReporter alertReporter,
         DebugLogService debugLog,

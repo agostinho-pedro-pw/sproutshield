@@ -14,7 +14,7 @@ namespace SproutShield.ChildWindows.Core.ML;
 /// Loads keeper.onnx and keeper.spm from the application directory (downloaded by
 /// scripts/fetch-keeper.sh) and runs inference entirely on the device.
 /// </summary>
-public sealed class TextRiskAnalyzer : IDisposable
+public sealed class TextRiskAnalyzer : ITextRiskAnalyzer, IDisposable
 {
     private readonly InferenceSession _session;
     private readonly KeeperTokenizer _tokenizer;
@@ -28,6 +28,8 @@ public sealed class TextRiskAnalyzer : IDisposable
         _minRisk = minRisk;
         _logger = logger;
     }
+
+    public string Name => LighthouseConfig.Name;
 
     public float MinRisk
     {

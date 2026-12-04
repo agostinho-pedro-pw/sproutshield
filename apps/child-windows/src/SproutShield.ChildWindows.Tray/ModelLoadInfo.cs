@@ -11,5 +11,6 @@ public sealed class ModelLoadInfo
     public string ModelPath { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
     public bool FilesExist { get; set; }
-    public TextRiskAnalyzer? Analyzer { get; set; }
+    public string ActiveAnalyzers { get; set; } = string.Empty;
+    public ITextRiskAnalyzer? Analyzer { get; set; }
 }

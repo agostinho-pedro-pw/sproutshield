@@ -16,7 +16,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
     private readonly ISproutShieldApiClient _apiClient;
     private readonly ICredentialStore _credentialStore;
     private readonly IAlertReporter _alertReporter;
-    private readonly TextRiskAnalyzer? _textRiskAnalyzer;
+    private readonly ITextRiskAnalyzer? _textRiskAnalyzer;
     private readonly TraySettingsStore _settingsStore;
     private readonly ServiceSettingsWriter _serviceSettingsWriter;
     private readonly ModelLoadInfo _modelLoadInfo;
@@ -35,7 +35,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
         ISproutShieldApiClient apiClient,
         ICredentialStore credentialStore,
         IAlertReporter alertReporter,
-        TextRiskAnalyzer? textRiskAnalyzer = null,
+        ITextRiskAnalyzer? textRiskAnalyzer = null,
         TraySettingsStore? settingsStore = null,
         ModelLoadInfo? modelLoadInfo = null)
     {
@@ -85,7 +85,7 @@ public sealed class PairingViewModel : INotifyPropertyChanged
 
     public string ModelStatusText =>
         _modelLoadInfo.Loaded
-            ? "On-device risk model ready (Lighthouse Keeper)"
+            ? $"On-device risk models ready ({_modelLoadInfo.ActiveAnalyzers})"
             : $"Risk model not loaded ({_modelLoadInfo.ErrorMessage ?? "missing files"})";
 
     public string PairingCode
