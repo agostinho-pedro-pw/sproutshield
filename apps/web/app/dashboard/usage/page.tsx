@@ -103,7 +103,8 @@ export default function UsagePage() {
   const [showSystem, setShowSystem] = useState(false);
 
   const [range, setRange] = useState<Range>("today");
-  const [deviceId, setDeviceId] = useState<string>("all");
+  const [selectedChildId, setSelectedChildId] = useState<string>("all");
+  const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
 
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -112,6 +113,43 @@ export default function UsagePage() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const { from, to } = useMemo(() => rangeDates(range), [range]);
+
+  const children = useMemo(
+    () => (family?.members || []).filter((m) => m.role === "child"),
+    [family]
+  );
+
+  const availableDevices = useMemo(() => {
+    const all = family?.devices || [];
+    if (selectedChildId === "all") return all;
+    return all.filter((d) => d.child_user_id === selectedChildId);
+  }, [family, selectedChildId]);
+
+  const deviceIdsParam = useMemo(
+    () => (selectedDeviceIds.length > 0 ? selectedDeviceIds.join(",") : undefined),
+    [selectedDeviceIds]
+  );
+
+  const childUserParam = selectedChildId === "all" ? undefined : selectedChildId;
+
+  const singleSelectedDeviceId = useMemo(() => {
+    if (selectedDeviceIds.length === 1) return selectedDeviceIds[0];
+    if (selectedDeviceIds.length === 0 && availableDevices.length === 1) return availableDevices[0].id;
+    return "all";
+  }, [selectedDeviceIds, availableDevices]);
+
+  function toggleDevice(id: string) {
+    setSelectedDeviceIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+    setPage(0);
+  }
+
+  function selectChild(childId: string) {
+    setSelectedChildId(childId);
+    setSelectedDeviceIds([]);
+    setPage(0);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -153,9 +191,9 @@ export default function UsagePage() {
       setLoading(true);
       setError("");
       try {
-        const deviceParam = deviceId === "all" ? undefined : deviceId;
         const sumResult = await api.getUsageSummary(familyId!, {
-          device_id: deviceParam,
+          device_ids: deviceIdsParam,
+          child_user_id: childUserParam,
           from_date: from,
           to_date: to,
         });
@@ -170,7 +208,7 @@ export default function UsagePage() {
     return () => {
       cancelled = true;
     };
-  }, [familyId, deviceId, from, to]);
+  }, [familyId, deviceIdsParam, childUserParam, from, to]);
 
   useEffect(() => {
     if (!familyId) return;
@@ -181,7 +219,8 @@ export default function UsagePage() {
           skip: page * pageSize,
           limit: pageSize,
           q: q || undefined,
-          device_id: deviceId === "all" ? undefined : deviceId,
+          device_ids: deviceIdsParam,
+          child_user_id: childUserParam,
           from_date: from,
           to_date: to,
           sort_by: sortBy,
@@ -199,36 +238,36 @@ export default function UsagePage() {
     return () => {
       cancelled = true;
     };
-  }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceId, from, to]);
+  }, [familyId, page, pageSize, q, sortBy, sortOrder, deviceIdsParam, childUserParam, from, to]);
 
   const blockApp = useCallback(
     async (processName: string) => {
-      if (deviceId === "all" || !family) return;
-      const device = family.devices.find((d) => d.id === deviceId);
+      if (singleSelectedDeviceId === "all" || !family) return;
+      const device = family.devices.find((d) => d.id === singleSelectedDeviceId);
       if (!device) return;
       if (!confirm(`Block "${getAppDisplayName(processName)}" on ${device.name}?`)) return;
       setBlocking(processName);
       try {
-        const policy = await api.getDevicePolicy(deviceId);
+        const policy = await api.getDevicePolicy(singleSelectedDeviceId);
         const existing = (policy.rules || []).some(
           (r: PolicyRule) => r.type === "app" && r.action === "block" && r.target === processName
         );
         if (existing) {
-          router.push(`/dashboard/devices/${deviceId}/policy`);
+          router.push(`/dashboard/devices/${singleSelectedDeviceId}/policy`);
           return;
         }
-        await api.updateDevicePolicy(deviceId, {
+        await api.updateDevicePolicy(singleSelectedDeviceId, {
           ...policy,
           rules: [...(policy.rules || []), { type: "app", action: "block", target: processName, details: {} }],
         });
-        router.push(`/dashboard/devices/${deviceId}/policy`);
+        router.push(`/dashboard/devices/${singleSelectedDeviceId}/policy`);
       } catch (err: any) {
         setError(err.message);
       } finally {
         setBlocking(null);
       }
     },
-    [deviceId, family, router]
+    [singleSelectedDeviceId, family, router]
   );
 
   const filteredEntries = useMemo(() => {
@@ -290,13 +329,13 @@ export default function UsagePage() {
         sortable: false,
         cellRenderer: BlockButton,
         cellRendererParams: {
-          deviceId,
+          deviceId: singleSelectedDeviceId,
           blocking,
           blockApp,
         },
       },
     ],
-    [deviceId, blocking, blockApp, visibleTotalSeconds]
+    [singleSelectedDeviceId, blocking, blockApp, visibleTotalSeconds]
   );
 
   const handleSortChanged = (event: SortChangedEvent<UsageAppAggregate>) => {
@@ -418,7 +457,7 @@ export default function UsagePage() {
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
-      <div className="card" style={{ marginBottom: "1rem" }}>
+      <div className="card" style={{ marginBottom: "1rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
         <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Time range">
             {RANGE_OPTIONS.map((opt) => (
@@ -437,20 +476,30 @@ export default function UsagePage() {
             ))}
           </div>
 
-          <select
-            aria-label="Filter by device"
-            value={deviceId}
-            onChange={(e) => { setDeviceId(e.target.value); setPage(0); }}
-            className="input"
-            style={{ width: "auto", minWidth: 160 }}
-          >
-            <option value="all">All devices</option>
-            {family?.devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
+          {children.length > 0 && (
+            <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Filter by child">
+              <span style={{ color: "var(--muted)", fontSize: "0.85rem", marginLeft: "0.25rem" }}>Child:</span>
+              <button
+                type="button"
+                className={selectedChildId === "all" ? "button" : "secondary"}
+                style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                onClick={() => selectChild("all")}
+              >
+                Everyone
+              </button>
+              {children.map((child) => (
+                <button
+                  key={child.user_id}
+                  type="button"
+                  className={selectedChildId === child.user_id ? "button" : "secondary"}
+                  style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
+                  onClick={() => selectChild(child.user_id)}
+                >
+                  {child.name}
+                </button>
+              ))}
+            </div>
+          )}
 
           <button
             type="button"
@@ -462,6 +511,38 @@ export default function UsagePage() {
             {showSystem ? "Hide system apps" : `System apps (${systemCount})`}
           </button>
         </div>
+
+        {availableDevices.length > 0 && (
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Filter by devices">
+            <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Devices:</span>
+            <button
+              type="button"
+              className={selectedDeviceIds.length === 0 ? "button" : "secondary"}
+              style={{ padding: "0.3rem 0.65rem", fontSize: "0.82rem" }}
+              onClick={() => {
+                setSelectedDeviceIds([]);
+                setPage(0);
+              }}
+            >
+              {selectedChildId === "all" ? "All devices" : "All child's devices"}
+            </button>
+            {availableDevices.map((d) => {
+              const isSelected = selectedDeviceIds.includes(d.id);
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  className={isSelected ? "button" : "secondary"}
+                  style={{ padding: "0.3rem 0.65rem", fontSize: "0.82rem" }}
+                  onClick={() => toggleDevice(d.id)}
+                  aria-pressed={isSelected}
+                >
+                  {isSelected ? "✓ " : ""}{d.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {loading && !summary ? (
@@ -690,7 +771,7 @@ export default function UsagePage() {
               </div>
             )}
 
-            {deviceId === "all" && deviceData.length > 1 && (
+            {deviceData.length > 1 && (
               <div className="card">
                 <h3 style={{ marginTop: 0 }}>By device</h3>
                 <div style={{ width: "100%", height: 260 }}>
@@ -724,9 +805,9 @@ export default function UsagePage() {
                 className="input"
                 style={{ width: "auto", minWidth: 260, flex: "1 1 260px", maxWidth: 400 }}
               />
-              {deviceId === "all" && (
+              {singleSelectedDeviceId === "all" && (
                 <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                  Select a specific device above to block an app directly.
+                  Select a single device above to block an app directly.
                 </span>
               )}
             </div>

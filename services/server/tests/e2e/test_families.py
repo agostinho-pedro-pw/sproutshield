@@ -46,3 +46,68 @@ def test_get_family_returns_details(client):
     assert "members" in data
     assert "devices" in data
     assert len(data["members"]) == 1
+
+
+def test_usage_summary_and_apps_filter_by_child_and_multiple_devices(client):
+    headers = _auth_header(client)
+    family_id = client.post("/api/v1/families", json={"name": "Multi Family"}, headers=headers).json()["id"]
+
+    # Add a child profile
+    child = client.post(f"/api/v1/families/{family_id}/children", json={"name": "Zac"}, headers=headers).json()
+    child_user_id = child["user_id"]
+
+    # Pair 3 devices: 2 assigned to Zac, 1 unassigned
+    paired = []
+    for name in ("Zac Laptop", "Zac Phone", "Parent PC"):
+        code = client.post(
+            "/api/v1/devices/pairing-code",
+            json={"family_id": family_id, "name": name, "platform": "windows"},
+            headers=headers,
+        ).json()["pairing_code"]
+        res = client.post("/api/v1/devices/pair", json={"pairing_code": code, "device_name": name}).json()
+        paired.append(res)
+
+    for dev in paired[:2]:
+        assign = client.put(
+            f"/api/v1/devices/{dev['device_id']}/child",
+            json={"child_user_id": child_user_id},
+            headers=headers,
+        )
+        assert assign.status_code == 200
+
+    # Post distinct usage to each device
+    samples = [
+        (paired[0], "roblox", 300),
+        (paired[1], "youtube", 200),
+        (paired[2], "code", 500),
+    ]
+    for dev, proc, secs in samples:
+        res = client.post(
+            f"/api/v1/devices/{dev['device_id']}/usage",
+            json={"entries": [{"process_name": proc, "started_at": "2026-12-04T09:00:00Z", "duration_seconds": secs}]},
+            headers={"Authorization": f"Bearer {dev['access_token']}"},
+        )
+        assert res.status_code == 201
+
+    # Filter by child -> combines Zac Laptop (300s) + Zac Phone (200s) = 500s
+    child_sum = client.get(
+        f"/api/v1/families/{family_id}/usage/summary?child_user_id={child_user_id}",
+        headers=headers,
+    ).json()
+    assert child_sum["total_seconds"] == 500
+    assert len(child_sum["device_totals"]) == 2
+
+    # Multi-select Zac Laptop + Parent PC -> 300s + 500s = 800s
+    combo_ids = f"{paired[0]['device_id']},{paired[2]['device_id']}"
+    multi_sum = client.get(
+        f"/api/v1/families/{family_id}/usage/summary?device_ids={combo_ids}",
+        headers=headers,
+    ).json()
+    assert multi_sum["total_seconds"] == 800
+
+    multi_apps = client.get(
+        f"/api/v1/families/{family_id}/usage/apps?device_ids={combo_ids}",
+        headers=headers,
+    ).json()
+    names = {item["process_name"] for item in multi_apps["items"]}
+    assert names == {"roblox", "code"}

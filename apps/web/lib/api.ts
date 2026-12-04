@@ -132,6 +132,8 @@ export const api = {
     familyId: string,
     params?: {
       device_id?: string;
+      device_ids?: string;
+      child_user_id?: string;
       from_date?: string;
       to_date?: string;
     }
@@ -182,6 +184,8 @@ export const api = {
       skip?: number;
       limit?: number;
       device_id?: string;
+      device_ids?: string;
+      child_user_id?: string;
       from_date?: string;
       to_date?: string;
       sort_by?: string;

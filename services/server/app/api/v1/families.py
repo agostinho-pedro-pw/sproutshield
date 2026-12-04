@@ -156,6 +156,23 @@ def list_family_usage(
     }
 
 
+def _apply_usage_scope_filters(
+    base,
+    device_id: str | None = None,
+    device_ids: str | None = None,
+    child_user_id: str | None = None,
+):
+    if child_user_id:
+        base = base.filter(Device.child_user_id == child_user_id)
+    if device_ids:
+        parsed = [d.strip() for d in device_ids.split(",") if d.strip()]
+        if parsed:
+            base = base.filter(AppUsage.device_id.in_(parsed))
+    elif device_id:
+        base = base.filter(AppUsage.device_id == device_id)
+    return base
+
+
 @router.get("/{family_id}/usage/apps", response_model=UsageAppsResponse)
 def list_family_usage_apps(
     family_id: str,
@@ -164,6 +181,8 @@ def list_family_usage_apps(
     skip: int = Query(0, ge=0),
     limit: int = Query(25, ge=1, le=200),
     device_id: str | None = None,
+    device_ids: str | None = None,
+    child_user_id: str | None = None,
     from_date: datetime | None = None,
     to_date: datetime | None = None,
     sort_by: str = Query("total_seconds", pattern="^(process_name|total_seconds|sessions)$"),
@@ -179,8 +198,7 @@ def list_family_usage_apps(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     base = db.query(AppUsage).join(Device).filter(Device.family_id == family_id)
-    if device_id:
-        base = base.filter(AppUsage.device_id == device_id)
+    base = _apply_usage_scope_filters(base, device_id=device_id, device_ids=device_ids, child_user_id=child_user_id)
     if from_date:
         base = base.filter(AppUsage.started_at >= from_date)
     if to_date:
@@ -225,6 +243,8 @@ def get_family_usage_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     device_id: str | None = None,
+    device_ids: str | None = None,
+    child_user_id: str | None = None,
     from_date: datetime | None = None,
     to_date: datetime | None = None,
 ):
@@ -237,8 +257,7 @@ def get_family_usage_summary(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     base = db.query(AppUsage).join(Device).filter(Device.family_id == family_id)
-    if device_id:
-        base = base.filter(AppUsage.device_id == device_id)
+    base = _apply_usage_scope_filters(base, device_id=device_id, device_ids=device_ids, child_user_id=child_user_id)
     if from_date:
         base = base.filter(AppUsage.started_at >= from_date)
     if to_date:
