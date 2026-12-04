@@ -11,7 +11,7 @@ const LocationMap = dynamic(() => import("@/components/LocationMap"), {
   ssr: false,
   loading: () => (
     <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>
-      Loading map…
+      A carregar mapa…
     </div>
   ),
 });
@@ -60,7 +60,7 @@ export default function LocationPage() {
   }, [load]);
 
   if (loading) {
-    return <div className="container">Loading…</div>;
+    return <div className="container">A carregar…</div>;
   }
 
   const hasAnyLocation = locations.some((l) => l.latitude !== 0 || l.longitude !== 0);
@@ -69,14 +69,14 @@ export default function LocationPage() {
     <div className="container">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
         <div>
-          <h1 style={{ margin: 0 }}>Location</h1>
+          <h1 style={{ margin: 0 }}>Localização</h1>
           <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
-            Mobile devices report GPS location; Windows PCs without GPS fall back to approximate city-level IP location.
+            Os telemóveis enviam a localização por GPS; os PCs Windows sem GPS usam uma localização aproximada pelo IP, ao nível da cidade.
           </p>
         </div>
         <button type="button" className="secondary" onClick={load} style={{ padding: "0.45rem 0.8rem" }}>
           <RefreshCw size={15} />
-          Refresh
+          Atualizar
         </button>
       </div>
 
@@ -84,18 +84,16 @@ export default function LocationPage() {
 
       {!family || family.devices.length === 0 ? (
         <div className="card">
-          <p style={{ color: "var(--muted)" }}>No devices paired yet. Pair a device to see its location.</p>
+          <p style={{ color: "var(--muted)" }}>Ainda não há dispositivos emparelhados. Emparelhe um para ver a localização.</p>
         </div>
       ) : !hasAnyLocation ? (
         <div className="card" style={{ maxWidth: 600 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
             <MapPin size={24} style={{ color: "var(--muted)" }} />
-            <h2 style={{ margin: 0 }}>No location data yet</h2>
+            <h2 style={{ margin: 0 }}>Ainda não há dados de localização</h2>
           </div>
           <p style={{ color: "var(--muted)" }}>
-            Location is only available when a device has GPS or Windows location services enabled and
-            the SproutShield agent has permission to access it. Desktop PCs often do not report a
-            precise location.
+            A localização só está disponível quando o dispositivo tem o GPS ou os serviços de localização do Windows ativos e o AMPARO tem permissão para lhes aceder. Os PCs de secretária muitas vezes não indicam uma localização precisa.
           </p>
         </div>
       ) : (
@@ -108,10 +106,10 @@ export default function LocationPage() {
             <table className="table" style={{ width: "100%" }}>
               <thead>
                 <tr>
-                  <th>Device</th>
-                  <th>Last updated</th>
-                  <th>Coordinates</th>
-                  <th style={{ textAlign: "right" }}>Actions</th>
+                  <th>Dispositivo</th>
+                  <th>Última atualização</th>
+                  <th>Coordenadas</th>
+                  <th style={{ textAlign: "right" }}>Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -143,7 +141,7 @@ export default function LocationPage() {
                           style={{ padding: "0.35rem 0.6rem", fontSize: "0.85rem" }}
                         >
                           <Navigation size={14} />
-                          Open in Maps
+                          Abrir no mapa
                         </a>
                       )}
                     </td>

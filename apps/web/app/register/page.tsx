@@ -23,7 +23,7 @@ export default function RegisterPage() {
       localStorage.setItem("sproutshield_token", data.access_token);
       router.push("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Registration failed");
+      setError(err.message || "Falha no registo");
     } finally {
       setLoading(false);
     }
@@ -32,22 +32,22 @@ export default function RegisterPage() {
   return (
     <div className="container" style={{ maxWidth: 420, marginTop: "8vh" }}>
       <div className="card">
-        <h1 style={{ marginTop: 0 }}>Create account</h1>
-        <p style={{ color: "var(--muted)" }}>Start protecting your family online.</p>
+        <h1 style={{ marginTop: 0 }}>Criar conta</h1>
+        <p style={{ color: "var(--muted)" }}>Comece a proteger a sua família na internet.</p>
 
         {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="name">Your name</label>
+            <label htmlFor="name">O seu nome</label>
             <input id="name" type="text" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="form-group">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email">E-mail</label>
             <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">Palavra-passe</label>
             <input
               id="password"
               type="password"
@@ -58,12 +58,12 @@ export default function RegisterPage() {
             />
           </div>
           <button type="submit" disabled={loading} style={{ width: "100%" }}>
-            {loading ? "Creating account…" : "Create account"}
+            {loading ? "A criar conta…" : "Criar conta"}
           </button>
         </form>
 
         <p style={{ marginTop: "1rem", textAlign: "center" }}>
-          Already have an account? <Link href="/login">Sign in</Link>
+          Já tem conta? <Link href="/login">Entrar</Link>
         </p>
       </div>
     </div>

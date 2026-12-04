@@ -105,12 +105,12 @@ export default function FamilyPage() {
   const children = family?.members.filter((m) => m.role === "child") || [];
 
   if (loading) {
-    return <div className="container">Loading…</div>;
+    return <div className="container">A carregar…</div>;
   }
 
   return (
     <div className="container">
-      <h1>Family</h1>
+      <h1>Família</h1>
 
       {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
@@ -127,11 +127,11 @@ export default function FamilyPage() {
                 />
                 <button type="submit" style={{ padding: "0.4rem 0.75rem" }}>
                   <Check size={16} />
-                  Save
+                  Guardar
                 </button>
                 <button type="button" className="secondary" onClick={() => setEditingName(false)} style={{ padding: "0.4rem 0.75rem" }}>
                   <X size={16} />
-                  Cancel
+                  Cancelar
                 </button>
               </form>
             ) : (
@@ -139,7 +139,7 @@ export default function FamilyPage() {
                 <h2 style={{ margin: 0 }}>{family.name}</h2>
                 <button className="secondary" onClick={() => setEditingName(true)} style={{ padding: "0.35rem 0.6rem" }}>
                   <Edit2 size={14} />
-                  Rename
+                  Mudar nome
                 </button>
               </div>
             )}
@@ -150,14 +150,14 @@ export default function FamilyPage() {
             style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", marginBottom: "1rem" }}
           >
             <div className="card">
-              <h3 style={{ marginTop: 0 }}><Users size={18} style={{ verticalAlign: "text-bottom" }} /> Parents</h3>
+              <h3 style={{ marginTop: 0 }}><Users size={18} style={{ verticalAlign: "text-bottom" }} /> Pais</h3>
               {parents.length === 0 ? (
-                <p style={{ color: "var(--muted)" }}>No parents listed.</p>
+                <p style={{ color: "var(--muted)" }}>Não há pais registados.</p>
               ) : (
                 <ul className="list">
                   {parents.map((m) => (
                     <li key={m.id}>
-                      <span><strong>{m.name}</strong> <span className="badge badge-amber">{m.role}</span></span>
+                      <span><strong>{m.name}</strong> <span className="badge badge-amber">{m.role === "parent" ? "pai/mãe" : m.role}</span></span>
                       <span style={{ color: "var(--muted)" }}>{m.email}</span>
                     </li>
                   ))}
@@ -166,9 +166,9 @@ export default function FamilyPage() {
             </div>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Children</h3>
+              <h3 style={{ marginTop: 0 }}>Crianças</h3>
               {children.length === 0 ? (
-                <p style={{ color: "var(--muted)" }}>No children added yet. Add a child profile to assign devices.</p>
+                <p style={{ color: "var(--muted)" }}>Ainda não há crianças. Adicione um perfil de criança para atribuir dispositivos.</p>
               ) : (
                 <ul className="list">
                   {children.map((m) => (
@@ -181,7 +181,7 @@ export default function FamilyPage() {
               <form onSubmit={addChild} style={{ display: "flex", gap: "0.5rem", marginTop: "1rem" }}>
                 <input
                   type="text"
-                  placeholder="Child name"
+                  placeholder="Nome da criança"
                   value={childName}
                   onChange={(e) => setChildName(e.target.value)}
                   required
@@ -189,16 +189,16 @@ export default function FamilyPage() {
                 />
                 <button type="submit" disabled={addingChild}>
                   <Plus size={16} />
-                  Add
+                  Adicionar
                 </button>
               </form>
             </div>
           </div>
 
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>Devices</h3>
+            <h3 style={{ marginTop: 0 }}>Dispositivos</h3>
             {family.devices.length === 0 ? (
-              <p style={{ color: "var(--muted)" }}>No devices paired yet.</p>
+              <p style={{ color: "var(--muted)" }}>Ainda não há dispositivos emparelhados.</p>
             ) : (
               <ul className="list">
                 {family.devices.map((device) => (
@@ -211,7 +211,7 @@ export default function FamilyPage() {
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                       <label htmlFor={`assign-${device.id}`} style={{ margin: 0, fontSize: "0.85rem" }}>
-                        Assigned to
+                        Atribuído a
                       </label>
                       <select
                         id={`assign-${device.id}`}
@@ -220,7 +220,7 @@ export default function FamilyPage() {
                         onChange={(e) => assignDevice(device.id, e.target.value)}
                         style={{ width: "auto", minWidth: 140 }}
                       >
-                        <option value="">Unassigned</option>
+                        <option value="">Sem atribuição</option>
                         {children.map((child) => (
                           <option key={child.user_id} value={child.user_id}>
                             {child.name}
@@ -236,21 +236,21 @@ export default function FamilyPage() {
         </>
       ) : (
         <div className="card" style={{ maxWidth: 500, margin: "0 auto" }}>
-          <h2 style={{ marginTop: 0 }}>Create your family</h2>
+          <h2 style={{ marginTop: 0 }}>Crie a sua família</h2>
           <form onSubmit={createFamily}>
             <div className="form-group">
-              <label htmlFor="familyName">Family name</label>
+              <label htmlFor="familyName">Nome da família</label>
               <input
                 id="familyName"
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. The Smiths"
+                placeholder="ex.: Família Santos"
               />
             </div>
             <button type="submit" disabled={saving}>
-              {saving ? "Creating…" : "Create family"}
+              {saving ? "A criar…" : "Criar família"}
             </button>
           </form>
         </div>

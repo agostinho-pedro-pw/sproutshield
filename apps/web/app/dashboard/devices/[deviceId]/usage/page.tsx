@@ -81,28 +81,28 @@ export default function DeviceUsagePage() {
   const maxSeconds = Math.max(1, ...visibleUsage.map((u) => u.total_seconds));
   const totalTime = visibleUsage.reduce((sum, u) => sum + u.total_seconds, 0);
 
-  if (loading) return <div className="container">Loading…</div>;
+  if (loading) return <div className="container">A carregar…</div>;
 
   return (
     <div className="container">
       <Breadcrumbs
         crumbs={[
-          { label: "Devices", href: "/dashboard/devices" },
+          { label: "Dispositivos", href: "/dashboard/devices" },
           { label: device?.name || deviceId },
-          { label: "Usage" },
+          { label: "Utilização" },
         ]}
       />
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
-        <h1 style={{ margin: 0 }}>App usage: {device?.name || deviceId}</h1>
+        <h1 style={{ margin: 0 }}>Utilização de aplicações: {device?.name || deviceId}</h1>
         <div style={{ display: "flex", gap: "0.5rem" }}>
           <Link href={`/dashboard/devices/${deviceId}/policy`} className="button secondary" style={{ padding: "0.4rem 0.75rem" }}>
             <Settings size={16} />
-            Policy
+            Regras
           </Link>
           <Link href={`/dashboard/devices/${deviceId}/usage`} className="button" style={{ padding: "0.4rem 0.75rem" }}>
             <BarChart3 size={16} />
-            Usage
+            Utilização
           </Link>
         </div>
       </div>
@@ -112,16 +112,16 @@ export default function DeviceUsagePage() {
       <div className="card" style={{ marginTop: "1rem", marginBottom: "1rem" }}>
         <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
           <label>
-            Range:{" "}
+            Período:{" "}
             <select value={range} onChange={(e) => setRange(e.target.value as Range)} className="input">
-              <option value="today">Today</option>
-              <option value="yesterday">Yesterday</option>
-              <option value="week">Last 7 days</option>
-              <option value="month">Last 30 days</option>
+              <option value="today">Hoje</option>
+              <option value="yesterday">Ontem</option>
+              <option value="week">Últimos 7 dias</option>
+              <option value="month">Últimos 30 dias</option>
             </select>
           </label>
           <span style={{ color: "var(--muted)" }}>
-            Total active time: <strong>{formatDuration(totalTime)}</strong>
+            Tempo ativo total: <strong>{formatDuration(totalTime)}</strong>
           </span>
           <button
             type="button"
@@ -130,21 +130,21 @@ export default function DeviceUsagePage() {
             style={{ marginLeft: "auto" }}
           >
             {showSystem ? <Eye size={16} /> : <EyeOff size={16} />}
-            {showSystem ? "Hide system processes" : `Show system processes (${systemCount})`}
+            {showSystem ? "Ocultar processos do sistema" : `Mostrar processos do sistema (${systemCount})`}
           </button>
         </div>
       </div>
 
       <div className="card" style={{ overflowX: "auto" }}>
         {visibleUsage.length === 0 ? (
-          <p>No usage data for this period yet. Make sure the child agent tray app is running.</p>
+          <p>Ainda não há dados neste período. Confirme que a aplicação da criança está a correr.</p>
         ) : (
           <table className="table" style={{ minWidth: 500 }}>
             <thead>
               <tr>
-                <th>App</th>
-                <th style={{ width: "50%" }}>Time</th>
-                <th>Sessions</th>
+                <th>Aplicação</th>
+                <th style={{ width: "50%" }}>Tempo</th>
+                <th>Sessões</th>
               </tr>
             </thead>
             <tbody>

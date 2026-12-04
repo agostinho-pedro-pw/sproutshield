@@ -15,7 +15,7 @@ export interface LocationInfo {
 
 const pinIcon = L.divIcon({
   className: "sproutshield-map-pin",
-  html: `<div style="width:18px;height:18px;border-radius:50%;background:#0f766e;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
+  html: `<div style="width:18px;height:18px;border-radius:50%;background:#6c4cf1;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
   iconSize: [18, 18],
   iconAnchor: [9, 9],
   popupAnchor: [0, -10],
@@ -50,7 +50,7 @@ export default function LocationMap({ locations }: { locations: LocationInfo[] }
     for (const loc of valid) {
       const point: [number, number] = [loc.latitude, loc.longitude];
       bounds.push(point);
-      const updated = loc.updatedAt ? formatRelative(loc.updatedAt) : "No timestamp";
+      const updated = loc.updatedAt ? formatRelative(loc.updatedAt) : "Sem data";
       L.marker(point, { icon: pinIcon })
         .addTo(map)
         .bindPopup(`<strong>${escapeHtml(loc.name)}</strong><br/>${escapeHtml(updated)}`);

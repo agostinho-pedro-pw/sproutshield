@@ -28,13 +28,13 @@ import "ag-grid-community/styles/ag-theme-alpine.css";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const SORTABLE_COLUMNS = ["process_name", "total_seconds", "sessions"];
-const CHART_COLORS = ["#0f766e", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#64748b"];
+const CHART_COLORS = ["#6c4cf1", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#64748b"];
 
 const RANGE_OPTIONS: { value: Range; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "yesterday", label: "Yesterday" },
-  { value: "week", label: "7 days" },
-  { value: "month", label: "30 days" },
+  { value: "today", label: "Hoje" },
+  { value: "yesterday", label: "Ontem" },
+  { value: "week", label: "7 dias" },
+  { value: "month", label: "30 dias" },
 ];
 
 type ChartStyle = "donut" | "bar";
@@ -62,10 +62,10 @@ function BlockButton({ data, deviceId, blocking, blockApp }: BlockButtonProps) {
       style={{ padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
       disabled={disabled}
       onClick={() => blockApp(processName)}
-      title={deviceId === "all" ? "Select a device to block" : `Block ${getAppDisplayName(processName)}`}
+      title={deviceId === "all" ? "Selecione um dispositivo para bloquear" : `Bloquear ${getAppDisplayName(processName)}`}
     >
       <Ban size={12} />
-      {blocking === processName ? "…" : "Block"}
+      {blocking === processName ? "…" : "Bloquear"}
     </button>
   );
 }
@@ -258,7 +258,7 @@ export default function UsagePage() {
       if (singleSelectedDeviceId === "all" || !family) return;
       const device = family.devices.find((d) => d.id === singleSelectedDeviceId);
       if (!device) return;
-      if (!confirm(`Block "${getAppDisplayName(processName)}" on ${device.name}?`)) return;
+      if (!confirm(`Bloquear "${getAppDisplayName(processName)}" em ${device.name}?`)) return;
       setBlocking(processName);
       try {
         const policy = await api.getDevicePolicy(singleSelectedDeviceId);
@@ -305,27 +305,27 @@ export default function UsagePage() {
   const columnDefs = useMemo<ColDef<UsageAppAggregate>[]>(
     () => [
       {
-        headerName: "App",
+        headerName: "Aplicação",
         field: "process_name",
         flex: 1,
         minWidth: 160,
         valueFormatter: (p) => (p.value ? getAppDisplayName(String(p.value)) : ""),
       },
       {
-        headerName: "Category",
+        headerName: "Categoria",
         colId: "category",
         width: 145,
         sortable: false,
-        valueGetter: (p) => (p.data?.process_name ? getAppCategory(p.data.process_name) : "Other"),
+        valueGetter: (p) => (p.data?.process_name ? getAppCategory(p.data.process_name) : "Outros"),
       },
       {
-        headerName: "Total time",
+        headerName: "Tempo total",
         field: "total_seconds",
         width: 130,
         valueFormatter: (p) => formatDuration(Number(p.value) || 0),
       },
       {
-        headerName: "Share",
+        headerName: "Percentagem",
         colId: "share",
         width: 90,
         sortable: false,
@@ -335,9 +335,9 @@ export default function UsagePage() {
           return `${Math.round((secs / visibleTotalSeconds) * 100)}%`;
         },
       },
-      { headerName: "Sessions", field: "sessions", width: 110 },
+      { headerName: "Sessões", field: "sessions", width: 110 },
       {
-        headerName: "Actions",
+        headerName: "Ações",
         width: 110,
         sortable: false,
         cellRenderer: BlockButton,
@@ -387,7 +387,7 @@ export default function UsagePage() {
     }));
     const otherSeconds = visibleTopApps.slice(5).reduce((sum, a) => sum + a.total_seconds, 0);
     if (otherSeconds > 0) {
-      top.push({ name: "Other", seconds: otherSeconds, minutes: otherSeconds / 60 });
+      top.push({ name: "Outros", seconds: otherSeconds, minutes: otherSeconds / 60 });
     }
     return top;
   }, [visibleTopApps]);
@@ -407,7 +407,7 @@ export default function UsagePage() {
     () =>
       (summary?.daily_totals || []).map((d) => ({
         date: new Date(d.date).toLocaleDateString(
-          undefined,
+          "pt-PT",
           range === "month"
             ? { month: "short", day: "numeric" }
             : { weekday: "short", day: "numeric" }
@@ -429,7 +429,7 @@ export default function UsagePage() {
 
   const systemCount = useMemo(() => entries.filter((e) => isLikelySystemProcess(e.process_name)).length, [entries]);
 
-  const rangeLabel = RANGE_OPTIONS.find((r) => r.value === range)?.label.toLowerCase() || "this period";
+  const rangeLabel = RANGE_OPTIONS.find((r) => r.value === range)?.label.toLowerCase() || "este período";
   const topAppShare =
     visibleTopApps[0] && visibleTotalSeconds > 0
       ? Math.round((visibleTopApps[0].total_seconds / visibleTotalSeconds) * 100)
@@ -441,11 +441,11 @@ export default function UsagePage() {
     <div className="container">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
         <div>
-          <h1 style={{ margin: 0 }}>Screen time &amp; usage</h1>
+          <h1 style={{ margin: 0 }}>Tempo de ecrã e utilização</h1>
           <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
             {visibleTotalSeconds > 0 && visibleTopApps[0]
-              ? `${formatDuration(visibleTotalSeconds)} recorded for ${rangeLabel} — mostly ${getAppDisplayName(visibleTopApps[0].process_name)} (${topAppShare}%).`
-              : `Track how time is spent across apps and devices.`}
+              ? `${formatDuration(visibleTotalSeconds)} registados (${rangeLabel}) — sobretudo ${getAppDisplayName(visibleTopApps[0].process_name)} (${topAppShare}%).`
+              : `Veja como o tempo é usado em aplicações e dispositivos.`}
           </p>
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
@@ -455,7 +455,7 @@ export default function UsagePage() {
             className={activeTab === "overview" ? "button" : "secondary"}
             style={{ padding: "0.45rem 0.9rem" }}
           >
-            Overview
+            Visão geral
           </button>
           <button
             type="button"
@@ -463,7 +463,7 @@ export default function UsagePage() {
             className={activeTab === "details" ? "button" : "secondary"}
             style={{ padding: "0.45rem 0.9rem" }}
           >
-            All apps ({filteredEntries.length})
+            Todas as aplicações ({filteredEntries.length})
           </button>
         </div>
       </div>
@@ -475,7 +475,7 @@ export default function UsagePage() {
           {/* Segmented range control */}
           <div
             role="group"
-            aria-label="Time range"
+            aria-label="Período"
             style={{
               display: "inline-flex",
               background: "var(--bg)",
@@ -516,13 +516,13 @@ export default function UsagePage() {
             <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
               <Users size={15} style={{ color: "var(--muted)" }} />
               <select
-                aria-label="Filter by child"
+                aria-label="Filtrar por criança"
                 value={selectedChildId}
                 onChange={(e) => selectChild(e.target.value)}
                 className="input"
                 style={{ width: "auto", minWidth: 135, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
               >
-                <option value="all">Everyone</option>
+                <option value="all">Todos</option>
                 {children.map((child) => (
                   <option key={child.user_id} value={child.user_id}>
                     {child.name}
@@ -545,10 +545,10 @@ export default function UsagePage() {
                 <Monitor size={15} style={{ color: "var(--muted)" }} />
                 <span>
                   {selectedDeviceIds.length === 0
-                    ? "All devices"
+                    ? "Todos os dispositivos"
                     : selectedDeviceIds.length === 1
-                    ? availableDevices.find((d) => d.id === selectedDeviceIds[0])?.name || "1 device"
-                    : `${selectedDeviceIds.length} devices`}
+                    ? availableDevices.find((d) => d.id === selectedDeviceIds[0])?.name || "1 dispositivo"
+                    : `${selectedDeviceIds.length} dispositivos`}
                 </span>
                 <ChevronDown size={14} style={{ color: "var(--muted)" }} />
               </button>
@@ -589,7 +589,7 @@ export default function UsagePage() {
                       style={{ width: "auto" }}
                     />
                     <span style={{ fontWeight: 600 }}>
-                      {selectedChildId === "all" ? "All devices" : "All child's devices"}
+                      {selectedChildId === "all" ? "Todos os dispositivos" : "Todos os dispositivos da criança"}
                     </span>
                   </label>
                   {availableDevices.map((d) => {
@@ -629,20 +629,20 @@ export default function UsagePage() {
             style={{ marginLeft: "auto", padding: "0.4rem 0.75rem", fontSize: "0.85rem", color: "var(--muted)" }}
           >
             {showSystem ? <Eye size={15} /> : <EyeOff size={15} />}
-            {showSystem ? "Hide system apps" : `System apps (${systemCount})`}
+            {showSystem ? "Ocultar aplicações do sistema" : `Aplicações do sistema (${systemCount})`}
           </button>
         </div>
       </div>
 
       {loading && !summary ? (
-        <p>Loading…</p>
+        <p>A carregar…</p>
       ) : activeTab === "overview" ? (
         visibleTotalSeconds === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}>
             <Clock size={32} style={{ color: "var(--muted)", marginBottom: "0.5rem" }} />
-            <h2 style={{ margin: "0 0 0.5rem" }}>No screen time recorded for {rangeLabel}</h2>
+            <h2 style={{ margin: "0 0 0.5rem" }}>Sem tempo de ecrã registado: {rangeLabel}</h2>
             <p style={{ color: "var(--muted)", maxWidth: 460, margin: "0 auto" }}>
-              Try choosing a wider range like <strong>7 days</strong>, or check that the SproutShield child agent is running on the device.
+              Escolha um período maior, como <strong>7 dias</strong>, ou confirme que a aplicação AMPARO está a correr no dispositivo.
             </p>
           </div>
         ) : (
@@ -654,14 +654,14 @@ export default function UsagePage() {
             <div className="card">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
                 <Clock size={16} style={{ color: "var(--primary)" }} />
-                Total screen time
+                Tempo de ecrã total
               </div>
               <div style={{ fontSize: "1.6rem", fontWeight: 700, marginTop: "0.35rem" }}>
                 {formatDuration(visibleTotalSeconds)}
               </div>
               {dailyAvgSeconds > 0 && (
                 <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                  Avg {formatDuration(dailyAvgSeconds)} / day
+                  Média {formatDuration(dailyAvgSeconds)} / dia
                 </div>
               )}
             </div>
@@ -669,7 +669,7 @@ export default function UsagePage() {
             <div className="card">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
                 <Sparkles size={16} style={{ color: "var(--primary)" }} />
-                Most used app
+                Aplicação mais usada
               </div>
               <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.35rem" }}>
                 {visibleTopApps[0] ? getAppDisplayName(visibleTopApps[0].process_name) : "—"}
@@ -682,7 +682,7 @@ export default function UsagePage() {
             <div className="card">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
                 <Layers size={16} style={{ color: "var(--primary)" }} />
-                Top category
+                Categoria principal
               </div>
               <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.35rem" }}>
                 {categoryData[0]?.name || "—"}
@@ -695,13 +695,13 @@ export default function UsagePage() {
             <div className="card">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--muted)", fontSize: "0.85rem" }}>
                 <Monitor size={16} style={{ color: "var(--primary)" }} />
-                Most active device
+                Dispositivo mais ativo
               </div>
               <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.35rem" }}>
                 {summary?.device_totals[0]?.device_name || "—"}
               </div>
               <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                {summary?.total_sessions || 0} sessions
+                {summary?.total_sessions || 0} sessões
               </div>
             </div>
           </div>
@@ -709,27 +709,27 @@ export default function UsagePage() {
           <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(440px, 1fr))" }}>
             <div className="card">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
-                <h3 style={{ margin: 0 }}>Time by app</h3>
-                <div style={{ display: "flex", gap: "0.25rem" }} role="group" aria-label="App chart style">
+                <h3 style={{ margin: 0 }}>Tempo por aplicação</h3>
+                <div style={{ display: "flex", gap: "0.25rem" }} role="group" aria-label="Tipo de gráfico">
                   <button
                     type="button"
                     className={chartStyle === "donut" ? "button" : "secondary"}
                     style={{ padding: "0.3rem 0.55rem", fontSize: "0.8rem" }}
                     onClick={() => setChartStyle("donut")}
-                    title="Donut chart"
+                    title="Gráfico circular"
                   >
                     <PieChartIcon size={14} />
-                    Donut
+                    Circular
                   </button>
                   <button
                     type="button"
                     className={chartStyle === "bar" ? "button" : "secondary"}
                     style={{ padding: "0.3rem 0.55rem", fontSize: "0.8rem" }}
                     onClick={() => setChartStyle("bar")}
-                    title="Bar chart"
+                    title="Gráfico de barras"
                   >
                     <BarChart3 size={14} />
-                    Bar
+                    Barras
                   </button>
                 </div>
               </div>
@@ -755,7 +755,7 @@ export default function UsagePage() {
                         </Pie>
                         <Tooltip
                           contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                          formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
+                          formatter={((value: number) => [formatTooltipMinutes(value), "Tempo"]) as any}
                         />
                       </PieChart>
                     </ResponsiveContainer>
@@ -796,7 +796,7 @@ export default function UsagePage() {
                       <YAxis dataKey="name" type="category" width={130} stroke="var(--muted)" />
                       <Tooltip
                         contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                        formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
+                        formatter={((value: number) => [formatTooltipMinutes(value), "Tempo"]) as any}
                       />
                       <Bar dataKey="minutes" fill="var(--accent)" radius={[0, 4, 4, 0]} />
                     </BarChart>
@@ -806,7 +806,7 @@ export default function UsagePage() {
             </div>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Time by category</h3>
+              <h3 style={{ marginTop: 0 }}>Tempo por categoria</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", marginTop: "1rem" }}>
                 {categoryData.map((cat, idx) => {
                   const pct = visibleTotalSeconds > 0 ? Math.round((cat.seconds / visibleTotalSeconds) * 100) : 0;
@@ -836,7 +836,7 @@ export default function UsagePage() {
 
             {dailyData.length > 1 && (
               <div className="card">
-                <h3 style={{ marginTop: 0 }}>Daily trend</h3>
+                <h3 style={{ marginTop: 0 }}>Evolução diária</h3>
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <AreaChart data={dailyData}>
@@ -851,7 +851,7 @@ export default function UsagePage() {
                       <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
                       <Tooltip
                         contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                        formatter={((value: number) => [formatTooltipMinutes(value), "Active time"]) as any}
+                        formatter={((value: number) => [formatTooltipMinutes(value), "Tempo ativo"]) as any}
                       />
                       <Area type="monotone" dataKey="minutes" stroke="var(--accent)" fillOpacity={1} fill="url(#colorMinutes)" />
                     </AreaChart>
@@ -862,7 +862,7 @@ export default function UsagePage() {
 
             {deviceData.length > 1 && (
               <div className="card">
-                <h3 style={{ marginTop: 0 }}>By device</h3>
+                <h3 style={{ marginTop: 0 }}>Por dispositivo</h3>
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer>
                     <BarChart data={deviceData}>
@@ -871,7 +871,7 @@ export default function UsagePage() {
                       <YAxis stroke="var(--muted)" tickFormatter={(v) => `${Math.round(v)}m`} />
                       <Tooltip
                         contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)" }}
-                        formatter={((value: number) => [formatTooltipMinutes(value), "Time"]) as any}
+                        formatter={((value: number) => [formatTooltipMinutes(value), "Tempo"]) as any}
                       />
                       <Bar dataKey="minutes" fill="var(--accent)" radius={[4, 4, 0, 0]} />
                     </BarChart>
@@ -888,7 +888,7 @@ export default function UsagePage() {
             <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
               <input
                 type="text"
-                placeholder="Search apps..."
+                placeholder="Pesquisar aplicações..."
                 value={q}
                 onChange={(e) => { setQ(e.target.value); setPage(0); }}
                 className="input"
@@ -896,7 +896,7 @@ export default function UsagePage() {
               />
               {singleSelectedDeviceId === "all" && (
                 <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                  Select a single device above to block an app directly.
+                  Selecione um só dispositivo acima para bloquear uma aplicação.
                 </span>
               )}
             </div>
@@ -904,7 +904,7 @@ export default function UsagePage() {
 
           <div className="card ag-theme-alpine">
             {filteredEntries.length === 0 ? (
-              <p>No usage records match the current filters.</p>
+              <p>Nenhum registo corresponde aos filtros.</p>
             ) : (
               <AgGridReact
                 rowData={filteredEntries}
@@ -923,20 +923,20 @@ export default function UsagePage() {
             style={{ marginTop: "1rem", display: "flex", gap: "1rem", alignItems: "center", justifyContent: "space-between" }}
           >
             <div>
-              Page <strong>{page + 1}</strong> of <strong>{totalPages}</strong> — {totalEntries} total
+              Página <strong>{page + 1}</strong> de <strong>{totalPages}</strong> — {totalEntries} no total
             </div>
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <button onClick={() => setPage(0)} disabled={page === 0}>First</button>
-              <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Previous</button>
-              <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Next</button>
-              <button onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}>Last</button>
+              <button onClick={() => setPage(0)} disabled={page === 0}>Primeira</button>
+              <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Anterior</button>
+              <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Seguinte</button>
+              <button onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}>Última</button>
               <select
                 value={pageSize}
                 onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(0); }}
                 className="input"
               >
                 {PAGE_SIZE_OPTIONS.map((s) => (
-                  <option key={s} value={s}>{s} / page</option>
+                  <option key={s} value={s}>{s} / página</option>
                 ))}
               </select>
             </div>

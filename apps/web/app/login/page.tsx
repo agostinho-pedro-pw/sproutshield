@@ -21,7 +21,7 @@ export default function LoginPage() {
       localStorage.setItem("sproutshield_token", data.access_token);
       router.push("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Login failed");
+      setError(err.message || "Falha ao iniciar sessão");
     } finally {
       setLoading(false);
     }
@@ -30,14 +30,14 @@ export default function LoginPage() {
   return (
     <div className="container" style={{ maxWidth: 420, marginTop: "10vh" }}>
       <div className="card">
-        <h1 style={{ marginTop: 0 }}>SproutShield</h1>
-        <p style={{ color: "var(--muted)" }}>Sign in to your parent dashboard.</p>
+        <h1 style={{ marginTop: 0 }}>AMPARO</h1>
+        <p style={{ color: "var(--muted)" }}>Entre no painel dos pais.</p>
 
         {error && <div className="error" style={{ marginBottom: "1rem" }}>{error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email">E-mail</label>
             <input
               id="email"
               type="email"
@@ -47,7 +47,7 @@ export default function LoginPage() {
             />
           </div>
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">Palavra-passe</label>
             <input
               id="password"
               type="password"
@@ -57,12 +57,12 @@ export default function LoginPage() {
             />
           </div>
           <button type="submit" disabled={loading} style={{ width: "100%" }}>
-            {loading ? "Signing in…" : "Sign in"}
+            {loading ? "A entrar…" : "Entrar"}
           </button>
         </form>
 
         <p style={{ marginTop: "1rem", textAlign: "center" }}>
-          No account? <Link href="/register">Create one</Link>
+          Não tem conta? <Link href="/register">Criar conta</Link>
         </p>
       </div>
     </div>

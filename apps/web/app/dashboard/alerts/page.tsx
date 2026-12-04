@@ -180,10 +180,10 @@ export default function AlertsPage() {
   const groupedAlerts = useMemo(() => groupAlerts(alerts), [alerts]);
 
   function formatGroupTime(group: AlertGroup): string {
-    if (group.count === 1) return new Date(group.firstAt).toLocaleString();
-    const first = new Date(group.firstAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    const last = new Date(group.lastAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    return `${new Date(group.firstAt).toLocaleDateString()} ${first}–${last}`;
+    if (group.count === 1) return new Date(group.firstAt).toLocaleString("pt-PT");
+    const first = new Date(group.firstAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+    const last = new Date(group.lastAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+    return `${new Date(group.firstAt).toLocaleDateString("pt-PT")} ${first}–${last}`;
   }
 
   async function refreshAlerts() {
@@ -244,8 +244,8 @@ export default function AlertsPage() {
     const ids = all ? undefined : selectedGroups.flatMap((g) => g.alerts.map((a) => a.id));
     if (!all && (!ids || ids.length === 0)) return;
     const msg = all
-      ? "Delete ALL alerts for this family? This cannot be undone."
-      : `Delete ${ids!.length} selected alert${ids!.length === 1 ? "" : "s"}? This cannot be undone.`;
+      ? "Eliminar TODOS os alertas desta família? Não é possível anular."
+      : `Eliminar os alertas selecionados (${ids!.length})? Não é possível anular.`;
     if (!confirm(msg)) return;
     setBulkBusy(true);
     setError("");
@@ -272,21 +272,22 @@ export default function AlertsPage() {
   const columnDefs = useMemo<ColDef<AlertGroup>[]>(
     () => [
       {
-        headerName: "Time",
+        headerName: "Hora",
         field: "firstAt",
         valueFormatter: (p: any) => formatGroupTime(p.data),
         width: 165,
       },
       {
-        headerName: "Category",
+        headerName: "Categoria",
         field: "category",
         width: 125,
         valueFormatter: (p: any) => formatCategory(p.value),
       },
       {
-        headerName: "Severity",
+        headerName: "Gravidade",
         field: "severity",
         width: 90,
+        valueFormatter: (p: any) => ({ high: "Alta", medium: "Média", low: "Baixa" } as Record<string, string>)[p.value] || p.value,
         cellStyle: (p: any) => {
           const severity = p.value as string;
           const backgroundColor =
@@ -306,26 +307,26 @@ export default function AlertsPage() {
         width: 80,
         valueFormatter: (p: any) => formatConfidence(p.value),
       },
-      { headerName: "Summary", field: "summary", flex: 1, minWidth: 200 },
+      { headerName: "Resumo", field: "summary", flex: 1, minWidth: 200 },
       {
-        headerName: "Device",
+        headerName: "Dispositivo",
         field: "deviceId",
         width: 120,
         valueFormatter: (p: any) => deviceNameMap[p.value] || p.value.slice(0, 8),
       },
       {
-        headerName: "Status",
+        headerName: "Estado",
         colId: "status",
         width: 115,
         sortable: false,
-        valueGetter: (p: any) => (p.data?.reviewed ? "Reviewed" : "Needs review"),
+        valueGetter: (p: any) => (p.data?.reviewed ? "Revisto" : "Por rever"),
         cellStyle: (p: any) =>
           p.data?.reviewed
             ? { backgroundColor: "#dcfce7", color: "#166534", fontWeight: 600 }
             : { backgroundColor: "#fef3c7", color: "#92400e", fontWeight: 600 },
       },
       {
-        headerName: "Count",
+        headerName: "Total",
         field: "count",
         width: 85,
         valueFormatter: (p: any) => (p.value > 1 ? `${p.value}×` : "1×"),
@@ -370,9 +371,9 @@ export default function AlertsPage() {
   return (
     <div className="container">
       <div style={{ marginBottom: "1rem" }}>
-        <h1 style={{ margin: 0 }}>Alerts</h1>
+        <h1 style={{ margin: 0 }}>Alertas</h1>
         <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
-          Click any alert to inspect details, acknowledge it, or adjust device rules.
+          Clique num alerta para ver os detalhes, marcá-lo como revisto ou ajustar as regras.
         </p>
       </div>
 
@@ -383,7 +384,7 @@ export default function AlertsPage() {
           {/* Segmented review status control */}
           <div
             role="group"
-            aria-label="Review status filter"
+            aria-label="Filtro de revisão"
             style={{
               display: "inline-flex",
               background: "var(--bg)",
@@ -394,8 +395,8 @@ export default function AlertsPage() {
             }}
           >
             {[
-              { value: "unreviewed" as const, label: "Needs review" },
-              { value: "all" as const, label: "All alerts" },
+              { value: "unreviewed" as const, label: "Por rever" },
+              { value: "all" as const, label: "Todos os alertas" },
             ].map((opt) => {
               const active = reviewFilter === opt.value;
               return (
@@ -420,27 +421,27 @@ export default function AlertsPage() {
           </div>
 
           <select
-            aria-label="Filter by severity"
+            aria-label="Filtrar por gravidade"
             value={severity}
             onChange={(e) => { setSeverity(e.target.value); setPage(0); }}
             className="input"
             style={{ width: "auto", minWidth: 135, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
           >
-            <option value="all">All severities</option>
-            <option value="high">High</option>
-            <option value="review">Review</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
+            <option value="all">Todas as gravidades</option>
+            <option value="high">Alta</option>
+            <option value="review">Rever</option>
+            <option value="medium">Média</option>
+            <option value="low">Baixa</option>
           </select>
 
           <select
-            aria-label="Filter alerts by device"
+            aria-label="Filtrar por dispositivo"
             value={deviceFilter}
             onChange={(e) => { setDeviceFilter(e.target.value); setPage(0); }}
             className="input"
             style={{ width: "auto", minWidth: 145, padding: "0.4rem 0.65rem", fontSize: "0.875rem" }}
           >
-            <option value="all">All devices</option>
+            <option value="all">Todos os dispositivos</option>
             {family?.devices.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
@@ -449,7 +450,7 @@ export default function AlertsPage() {
           <input
             id="alert-search"
             type="text"
-            placeholder="Search alerts…"
+            placeholder="Pesquisar alertas…"
             value={q}
             onChange={(e) => { setQ(e.target.value); setPage(0); }}
             className="input"
@@ -463,7 +464,7 @@ export default function AlertsPage() {
             style={{ marginLeft: "auto", padding: "0.4rem 0.75rem", fontSize: "0.85rem", color: "var(--muted)" }}
           >
             <SlidersHorizontal size={14} />
-            {showMoreFilters ? "Hide filters" : "More filters"}
+            {showMoreFilters ? "Ocultar filtros" : "Mais filtros"}
           </button>
 
           {hasFilters && (
@@ -473,7 +474,7 @@ export default function AlertsPage() {
               onClick={clearFilters}
               style={{ padding: "0.4rem 0.7rem", fontSize: "0.85rem" }}
             >
-              Clear
+              Limpar
             </button>
           )}
         </div>
@@ -491,7 +492,7 @@ export default function AlertsPage() {
             }}
           >
             <div style={{ flex: "0 1 110px", minWidth: 90 }}>
-              <label htmlFor="conf-min" style={{ fontSize: "0.8rem" }}>Min conf %</label>
+              <label htmlFor="conf-min" style={{ fontSize: "0.8rem" }}>Confiança mín. %</label>
               <input
                 id="conf-min"
                 type="number"
@@ -504,7 +505,7 @@ export default function AlertsPage() {
               />
             </div>
             <div style={{ flex: "0 1 110px", minWidth: 90 }}>
-              <label htmlFor="conf-max" style={{ fontSize: "0.8rem" }}>Max conf %</label>
+              <label htmlFor="conf-max" style={{ fontSize: "0.8rem" }}>Confiança máx. %</label>
               <input
                 id="conf-max"
                 type="number"
@@ -517,7 +518,7 @@ export default function AlertsPage() {
               />
             </div>
             <div style={{ flex: "0 1 165px", minWidth: 140 }}>
-              <label htmlFor="from-date" style={{ fontSize: "0.8rem" }}>From</label>
+              <label htmlFor="from-date" style={{ fontSize: "0.8rem" }}>De</label>
               <input
                 id="from-date"
                 type="date"
@@ -527,7 +528,7 @@ export default function AlertsPage() {
               />
             </div>
             <div style={{ flex: "0 1 165px", minWidth: 140 }}>
-              <label htmlFor="to-date" style={{ fontSize: "0.8rem" }}>To</label>
+              <label htmlFor="to-date" style={{ fontSize: "0.8rem" }}>Até</label>
               <input
                 id="to-date"
                 type="date"
@@ -554,8 +555,8 @@ export default function AlertsPage() {
           >
             <span style={{ color: "var(--muted)", fontSize: "0.875rem" }}>
               {selectedGroups.length > 0
-                ? `${selectedGroups.length} row${selectedGroups.length === 1 ? "" : "s"} selected`
-                : "Use checkboxes to select alerts, or apply to all."}
+                ? `Linhas selecionadas: ${selectedGroups.length}`
+                : "Use as caixas para selecionar alertas, ou aplique a todos."}
             </span>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               {selectedGroups.length > 0 ? (
@@ -567,7 +568,7 @@ export default function AlertsPage() {
                     style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
                   >
                     <CheckCircle size={14} />
-                    Mark selected reviewed
+                    Marcar selecionados como revistos
                   </button>
                   <button
                     type="button"
@@ -577,7 +578,7 @@ export default function AlertsPage() {
                     style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
                   >
                     <Trash2 size={14} />
-                    Delete selected
+                    Eliminar selecionados
                   </button>
                 </>
               ) : (
@@ -590,7 +591,7 @@ export default function AlertsPage() {
                     style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
                   >
                     <CheckCircle size={14} />
-                    Mark all reviewed
+                    Marcar todos como revistos
                   </button>
                   <button
                     type="button"
@@ -600,7 +601,7 @@ export default function AlertsPage() {
                     style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}
                   >
                     <Trash2 size={14} />
-                    Delete all
+                    Eliminar todos
                   </button>
                 </>
               )}
@@ -608,9 +609,9 @@ export default function AlertsPage() {
           </div>
         )}
         {loading && alerts.length === 0 ? (
-          <p>Loading…</p>
+          <p>A carregar…</p>
         ) : groupedAlerts.length === 0 ? (
-          <p>{hasFilters ? "No alerts match the current filters." : "No alerts yet."}</p>
+          <p>{hasFilters ? "Nenhum alerta corresponde aos filtros." : "Ainda não há alertas."}</p>
         ) : (
           <AgGridReact
             rowData={groupedAlerts}
@@ -633,13 +634,13 @@ export default function AlertsPage() {
         style={{ marginTop: "1rem", display: "flex", gap: "1rem", alignItems: "center", justifyContent: "space-between" }}
       >
         <div>
-          Page <strong>{page + 1}</strong> of <strong>{totalPages}</strong> — {total} total
+          Página <strong>{page + 1}</strong> de <strong>{totalPages}</strong> — {total} no total
         </div>
         <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
-          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage(0)} disabled={page === 0}>First</button>
-          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Previous</button>
-          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Next</button>
-          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}>Last</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage(0)} disabled={page === 0}>Primeira</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Anterior</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Seguinte</button>
+          <button className="secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }} onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}>Última</button>
           <select
             value={pageSize}
             onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(0); }}
@@ -647,7 +648,7 @@ export default function AlertsPage() {
             style={{ width: "auto", padding: "0.35rem 0.6rem", fontSize: "0.85rem" }}
           >
             {PAGE_SIZE_OPTIONS.map((s) => (
-              <option key={s} value={s}>{s} / page</option>
+              <option key={s} value={s}>{s} / página</option>
             ))}
           </select>
         </div>
@@ -683,14 +684,14 @@ export default function AlertsPage() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1rem" }}>
               <div>
-                <h2 style={{ margin: 0 }}>Alert details</h2>
+                <h2 style={{ margin: 0 }}>Detalhes do alerta</h2>
                 <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.85rem" }}>
                   {formatGroupTime(selectedGroup)}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedGroup(null)}
-                aria-label="Close"
+                aria-label="Fechar"
                 className="secondary"
                 style={{ padding: "0.25rem 0.5rem" }}
               >
@@ -716,7 +717,7 @@ export default function AlertsPage() {
                       : "#166534",
                 }}
               >
-                {selectedGroup.severity.toUpperCase()}
+                {({ high: "ALTA", medium: "MÉDIA", low: "BAIXA" } as Record<string, string>)[selectedGroup.severity] || selectedGroup.severity.toUpperCase()}
               </span>
               <span style={{ marginLeft: "0.5rem", fontWeight: 600 }}>{formatCategory(selectedGroup.category)}</span>
             </div>
@@ -724,10 +725,10 @@ export default function AlertsPage() {
             <p style={{ fontSize: "1rem", marginBottom: "1rem" }}>{selectedGroup.summary}</p>
 
             <div style={{ color: "var(--muted)", fontSize: "0.9rem", marginBottom: "1rem" }}>
-              <div>Status: <strong>{selectedGroup.reviewed ? "Reviewed" : "Needs review"}</strong></div>
-              <div>Device: {deviceNameMap[selectedGroup.deviceId] || selectedGroup.deviceId.slice(0, 8)}</div>
-              <div>Confidence: {formatConfidence(selectedGroup.confidence)}</div>
-              <div>Occurrences: {selectedGroup.count}</div>
+              <div>Estado: <strong>{selectedGroup.reviewed ? "Revisto" : "Por rever"}</strong></div>
+              <div>Dispositivo: {deviceNameMap[selectedGroup.deviceId] || selectedGroup.deviceId.slice(0, 8)}</div>
+              <div>Confiança: {formatConfidence(selectedGroup.confidence)}</div>
+              <div>Ocorrências: {selectedGroup.count}</div>
             </div>
 
             <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
@@ -736,20 +737,20 @@ export default function AlertsPage() {
                 disabled={acknowledging || selectedGroup.reviewed}
               >
                 <CheckCircle size={16} />
-                {selectedGroup.reviewed ? "Reviewed" : acknowledging ? "Saving…" : "Mark as reviewed"}
+                {selectedGroup.reviewed ? "Revisto" : acknowledging ? "A guardar…" : "Marcar como revisto"}
               </button>
               <button className="secondary" onClick={() => blockAppFromAlert(selectedGroup)}>
                 <Ban size={16} />
-                Block app
+                Bloquear aplicação
               </button>
             </div>
 
-            <h3 style={{ fontSize: "0.9rem", color: "var(--muted)", marginTop: "1rem" }}>Individual alerts</h3>
+            <h3 style={{ fontSize: "0.9rem", color: "var(--muted)", marginTop: "1rem" }}>Alertas individuais</h3>
             <ul className="list" style={{ flex: 1 }}>
               {selectedGroup.alerts.map((alert) => (
                 <li key={alert.id} style={{ display: "block", padding: "0.5rem 0" }}>
                   <div style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
-                    {new Date(alert.created_at).toLocaleString()}
+                    {new Date(alert.created_at).toLocaleString("pt-PT")}
                   </div>
                   <div style={{ fontSize: "0.9rem" }}>{alert.summary}</div>
                 </li>

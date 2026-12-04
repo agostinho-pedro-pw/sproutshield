@@ -81,16 +81,16 @@ const systemProcessPatterns = [
 ];
 
 export type AppCategory =
-  | "Social & Chat"
-  | "Games"
-  | "Video & Music"
-  | "Browsing"
-  | "Productivity"
-  | "Other";
+  | "Redes e conversas"
+  | "Jogos"
+  | "Vídeo e música"
+  | "Navegação"
+  | "Produtividade"
+  | "Outros";
 
 const categoryRules: { category: AppCategory; keywords: string[] }[] = [
   {
-    category: "Social & Chat",
+    category: "Redes e conversas",
     keywords: [
       "discord",
       "slack",
@@ -109,7 +109,7 @@ const categoryRules: { category: AppCategory; keywords: string[] }[] = [
     ],
   },
   {
-    category: "Games",
+    category: "Jogos",
     keywords: [
       "roblox",
       "minecraft",
@@ -124,15 +124,15 @@ const categoryRules: { category: AppCategory; keywords: string[] }[] = [
     ],
   },
   {
-    category: "Video & Music",
+    category: "Vídeo e música",
     keywords: ["youtube", "spotify", "netflix", "twitch", "prime video", "avod", "vlc", "disney"],
   },
   {
-    category: "Browsing",
+    category: "Navegação",
     keywords: ["chrome", "msedge", "firefox", "safari", "brave", "opera", "arc"],
   },
   {
-    category: "Productivity",
+    category: "Produtividade",
     keywords: [
       "notepad",
       "code",
@@ -157,7 +157,7 @@ export function getAppCategory(processName: string): AppCategory {
       return rule.category;
     }
   }
-  return "Other";
+  return "Outros";
 }
 
 export function getAppDisplayName(processName: string): string {

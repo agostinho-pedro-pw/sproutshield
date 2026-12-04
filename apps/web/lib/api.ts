@@ -27,7 +27,7 @@ async function fetchJson(path: string, options: RequestInit = {}) {
 
   const res = await fetch(buildUrl(path), { ...options, headers });
   if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
+    let detail = `O pedido falhou (${res.status})`;
     try {
       const body = await res.json();
       detail = body.detail || JSON.stringify(body);

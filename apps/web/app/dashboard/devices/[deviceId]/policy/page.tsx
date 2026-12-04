@@ -169,39 +169,39 @@ export default function PolicyPage() {
 
   const placeholder =
     devicePlatform === "windows"
-      ? "e.g. discord.exe or msedge"
+      ? "ex.: discord.exe ou msedge"
       : devicePlatform === "android"
-      ? "e.g. com.example.app"
-      : "App or package name";
+      ? "ex.: com.exemplo.app"
+      : "Nome da aplicação ou pacote";
 
   const suggestionApps = recentApps
     .filter((app) => !rules.some((r) => r.target === app))
     .slice(0, 5);
 
   if (loading) {
-    return <div className="container">Loading…</div>;
+    return <div className="container">A carregar…</div>;
   }
 
   return (
     <div className="container">
       <Breadcrumbs
         crumbs={[
-          { label: "Devices", href: "/dashboard/devices" },
+          { label: "Dispositivos", href: "/dashboard/devices" },
           { label: deviceName || deviceId },
-          { label: "Policy" },
+          { label: "Regras" },
         ]}
       />
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
-        <h1 style={{ margin: 0 }}>Policy for {deviceName || deviceId}</h1>
-        <span style={{ color: "var(--muted)" }}>{formatPlatform(devicePlatform)} device</span>
+        <h1 style={{ margin: 0 }}>Regras de {deviceName || deviceId}</h1>
+        <span style={{ color: "var(--muted)" }}>Dispositivo {formatPlatform(devicePlatform)}</span>
       </div>
 
       {error && <div className="error" style={{ marginTop: "1rem" }}>{error}</div>}
-      {saved && <div className="success" style={{ marginTop: "1rem" }}>Policy saved.</div>}
+      {saved && <div className="success" style={{ marginTop: "1rem" }}>Regras guardadas.</div>}
 
       <div className="card" style={{ marginTop: "1rem" }}>
-        <h2 style={{ marginTop: 0 }}>App blocking</h2>
+        <h2 style={{ marginTop: 0 }}>Bloqueio de aplicações</h2>
         <form onSubmit={handleAddSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
           <input
             type="text"
@@ -218,12 +218,12 @@ export default function PolicyPage() {
           </datalist>
           <button type="submit">
             <Shield size={16} />
-            Block app
+            Bloquear aplicação
           </button>
         </form>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
-          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Quick block:</span>
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Bloqueio rápido:</span>
           {appPresets.map((preset) => (
             <button
               key={preset.target}
@@ -239,7 +239,7 @@ export default function PolicyPage() {
         </div>
 
         {rules.length === 0 ? (
-          <p style={{ color: "var(--muted)" }}>No apps blocked yet. Add an app above or choose a preset.</p>
+          <p style={{ color: "var(--muted)" }}>Ainda não há aplicações bloqueadas. Adicione uma acima ou escolha uma sugestão.</p>
         ) : (
           <ul className="list">
             {rules.map((rule, idx) => (
@@ -250,7 +250,7 @@ export default function PolicyPage() {
                 </span>
                 <button onClick={() => removeRule(idx)} className="danger" style={{ padding: "0.35rem 0.6rem" }}>
                   <X size={14} />
-                  Remove
+                  Remover
                 </button>
               </li>
             ))}
@@ -259,27 +259,27 @@ export default function PolicyPage() {
       </div>
 
       <div className="card" style={{ marginTop: "1rem" }}>
-        <h2 style={{ marginTop: 0 }}>Website blocking</h2>
+        <h2 style={{ marginTop: 0 }}>Bloqueio de sites</h2>
         <form onSubmit={handleAddWebSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem", flexWrap: "wrap" }}>
           <input
             type="text"
-            placeholder="e.g. example.com"
+            placeholder="ex.: exemplo.com"
             value={webHost}
             onChange={(e) => setWebHost(e.target.value)}
             style={{ flex: 1, minWidth: 220 }}
           />
           <button type="submit">
             <Globe size={16} />
-            Block website
+            Bloquear site
           </button>
         </form>
         <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginBottom: 0 }}>
-          Enter a domain name to block (also applies to the rules list above).
+          Escreva um domínio a bloquear (também se aplica à lista de regras acima).
         </p>
       </div>
 
       <div className="card" style={{ marginTop: "1rem" }}>
-        <h2 style={{ marginTop: 0 }}>Risk detection</h2>
+        <h2 style={{ marginTop: 0 }}>Deteção de riscos</h2>
 
         <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem", cursor: "pointer" }}>
           <input
@@ -288,15 +288,15 @@ export default function PolicyPage() {
             onChange={(e) => updateMlSettings({ screen_text_analysis_enabled: e.target.checked })}
             style={{ width: "auto" }}
           />
-          <span>Enable on-device screen text analysis</span>
+          <span>Ativar a análise do texto do ecrã no dispositivo</span>
         </label>
 
         <div style={{ opacity: mlSettings.screen_text_analysis_enabled ? 1 : 0.6 }}>
           <label htmlFor="risk-threshold">
-            Alert certainty: <strong>{Math.round(mlSettings.risk_threshold * 100)}%</strong>
+            Certeza dos alertas: <strong>{Math.round(mlSettings.risk_threshold * 100)}%</strong>
           </label>
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "0.5rem" }}>
-            <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>More alerts</span>
+            <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Mais alertas</span>
             <input
               id="risk-threshold"
               type="range"
@@ -307,31 +307,31 @@ export default function PolicyPage() {
               onChange={(e) => updateMlSettings({ risk_threshold: parseFloat(e.target.value) })}
               style={{ flex: 1 }}
             />
-            <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Higher certainty</span>
+            <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Maior certeza</span>
           </div>
           <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-            Alerts are only sent when the risk model is at least this confident.
+            Os alertas só são enviados quando o modelo atinge pelo menos esta confiança.
           </p>
 
           <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: "1rem" }}>
             <div>
-              <label htmlFor="scan-mode">Scan scope</label>
+              <label htmlFor="scan-mode">Âmbito da análise</label>
               <select
                 id="scan-mode"
                 value={mlSettings.scan_mode}
                 onChange={(e) => updateMlSettings({ scan_mode: e.target.value })}
               >
-                <option value="all">All apps</option>
-                <option value="selected">Selected apps only</option>
+                <option value="all">Todas as aplicações</option>
+                <option value="selected">Só as aplicações escolhidas</option>
               </select>
             </div>
             {mlSettings.scan_mode === "selected" && (
               <div>
-                <label htmlFor="scan-packages">Apps to scan (comma-separated)</label>
+                <label htmlFor="scan-packages">Aplicações a analisar (separadas por vírgulas)</label>
                 <input
                   id="scan-packages"
                   type="text"
-                  placeholder="e.g. discord, chrome, msedge"
+                  placeholder="ex.: discord, chrome, msedge"
                   value={(mlSettings.scan_packages || []).join(", ")}
                   onChange={(e) =>
                     updateMlSettings({
@@ -354,7 +354,7 @@ export default function PolicyPage() {
                 onChange={(e) => updateMlSettings({ pause_when_screen_off: e.target.checked })}
                 style={{ width: "auto" }}
               />
-              <span>Pause when screen is locked / off</span>
+              <span>Pausar com o ecrã bloqueado ou desligado</span>
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
               <input
@@ -363,7 +363,7 @@ export default function PolicyPage() {
                 onChange={(e) => updateMlSettings({ pause_on_low_battery: e.target.checked })}
                 style={{ width: "auto" }}
               />
-              <span>Pause on low battery</span>
+              <span>Pausar com pouca bateria</span>
             </label>
           </div>
         </div>
@@ -383,10 +383,10 @@ export default function PolicyPage() {
             boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
           }}
         >
-          <span style={{ fontWeight: 500 }}>You have unsaved changes.</span>
+          <span style={{ fontWeight: 500 }}>Tem alterações por guardar.</span>
           <button onClick={savePolicy} disabled={saving}>
             <Save size={16} />
-            {saving ? "Saving…" : "Save policy"}
+            {saving ? "A guardar…" : "Guardar regras"}
           </button>
         </div>
       )}

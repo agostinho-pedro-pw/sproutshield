@@ -70,7 +70,7 @@ export default function DevicesPage() {
 
   async function removeDevice(deviceId: string, deviceName: string) {
     if (!family) return;
-    if (!confirm(`Remove "${deviceName}" from the family? This cannot be undone.`)) return;
+    if (!confirm(`Remover "${deviceName}" da família? Não é possível anular.`)) return;
     setError("");
     try {
       await api.deleteDevice(deviceId);
@@ -101,17 +101,17 @@ export default function DevicesPage() {
   }
 
   if (loading) {
-    return <div className="container">Loading…</div>;
+    return <div className="container">A carregar…</div>;
   }
 
   if (!family) {
     return (
       <div className="container">
-        <h1>Devices</h1>
+        <h1>Dispositivos</h1>
         <div className="card" style={{ maxWidth: 500 }}>
-          <p>Create a family before pairing devices.</p>
+          <p>Crie uma família antes de emparelhar dispositivos.</p>
           <Link href="/dashboard/family" className="button">
-            Create family
+            Criar família
           </Link>
         </div>
       </div>
@@ -122,33 +122,33 @@ export default function DevicesPage() {
     <div className="container">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
         <div>
-          <h1 style={{ margin: 0 }}>Devices</h1>
+          <h1 style={{ margin: 0 }}>Dispositivos</h1>
           <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
-            Pair your children&apos;s Android phones or Windows PCs and manage their rules.
+            Emparelhe os telemóveis Android ou PCs Windows das crianças e faça a gestão das regras.
           </p>
         </div>
         <button onClick={() => setIsPairModalOpen(true)}>
           <Plus size={16} />
-          Pair device
+          Emparelhar dispositivo
         </button>
       </div>
 
       {error && <div className="error" style={{ marginTop: "1rem" }}>{error}</div>}
 
       <div className="card" style={{ marginTop: "1rem", overflowX: "auto" }}>
-        <h2 style={{ marginTop: 0 }}>Paired devices</h2>
+        <h2 style={{ marginTop: 0 }}>Dispositivos emparelhados</h2>
         {family.devices.length === 0 ? (
-          <p>No devices paired yet. Click <strong>Pair device</strong> to add one.</p>
+          <p>Ainda não há dispositivos emparelhados. Clique em <strong>Emparelhar dispositivo</strong> para adicionar um.</p>
         ) : (
           <table className="table" style={{ minWidth: 720 }}>
             <thead>
               <tr>
-                <th>Device</th>
-                <th>Platform</th>
-                <th>Status</th>
-                <th>Last contact</th>
-                <th>Last location</th>
-                <th style={{ textAlign: "right" }}>Actions</th>
+                <th>Dispositivo</th>
+                <th>Plataforma</th>
+                <th>Estado</th>
+                <th>Último contacto</th>
+                <th>Última localização</th>
+                <th style={{ textAlign: "right" }}>Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -171,7 +171,7 @@ export default function DevicesPage() {
                   <td>{formatPlatform(device.platform)}</td>
                   <td>
                     <span className={`badge ${device.is_paired ? "badge-green" : "badge-amber"}`}>
-                      {device.is_paired ? "paired" : "pending"}
+                      {device.is_paired ? "emparelhado" : "pendente"}
                     </span>
                   </td>
                   <td>{device.last_check_in ? formatRelative(device.last_check_in) : "—"}</td>
@@ -194,7 +194,7 @@ export default function DevicesPage() {
                         style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }}
                       >
                         <Settings size={14} />
-                        Policy
+                        Regras
                       </Link>
                       <Link
                         href={`/dashboard/devices/${device.id}/usage`}
@@ -202,7 +202,7 @@ export default function DevicesPage() {
                         style={{ padding: "0.35rem 0.65rem", fontSize: "0.85rem" }}
                       >
                         <BarChart3 size={14} />
-                        Usage
+                        Utilização
                       </Link>
                       <button
                         className="danger"
@@ -210,7 +210,7 @@ export default function DevicesPage() {
                         onClick={() => removeDevice(device.id, device.name)}
                       >
                         <Trash2 size={14} />
-                        Remove
+                        Remover
                       </button>
                     </div>
                   </td>
@@ -242,10 +242,10 @@ export default function DevicesPage() {
         >
           <div className="card" style={{ width: "100%", maxWidth: 420 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-              <h2 id="pair-device-title" style={{ margin: 0 }}>Pair a new device</h2>
+              <h2 id="pair-device-title" style={{ margin: 0 }}>Emparelhar novo dispositivo</h2>
               <button
                 onClick={closeModal}
-                aria-label="Close"
+                aria-label="Fechar"
                 style={{ background: "transparent", color: "var(--text)", padding: "0.25rem 0.5rem" }}
               >
                 ✕
@@ -254,18 +254,18 @@ export default function DevicesPage() {
 
             <form onSubmit={generateCode}>
               <div className="form-group">
-                <label htmlFor="deviceName">Device name</label>
+                <label htmlFor="deviceName">Nome do dispositivo</label>
                 <input
                   id="deviceName"
                   type="text"
                   required
                   value={deviceName}
                   onChange={(e) => setDeviceName(e.target.value)}
-                  placeholder="e.g. Tim's phone"
+                  placeholder="ex.: telemóvel do João"
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="platform">Platform</label>
+                <label htmlFor="platform">Plataforma</label>
                 <select id="platform" value={platform} onChange={(e) => setPlatform(e.target.value)}>
                   <option value="android">Android</option>
                   <option value="windows">Windows</option>
@@ -273,10 +273,10 @@ export default function DevicesPage() {
               </div>
               <div style={{ display: "flex", gap: "0.75rem" }}>
                 <button type="submit" disabled={creating} style={{ flex: 1 }}>
-                  {creating ? "Generating…" : "Generate pairing code"}
+                  {creating ? "A gerar…" : "Gerar código de emparelhamento"}
                 </button>
                 <button type="button" className="secondary" onClick={closeModal}>
-                  Cancel
+                  Cancelar
                 </button>
               </div>
             </form>
@@ -285,7 +285,7 @@ export default function DevicesPage() {
               <div className="success" style={{ marginTop: "1rem" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
                   <span>
-                    Pairing code: <strong style={{ fontSize: "1.5rem", letterSpacing: "0.1em" }}>{code}</strong>
+                    Código de emparelhamento: <strong style={{ fontSize: "1.5rem", letterSpacing: "0.1em" }}>{code}</strong>
                   </span>
                   <button
                     type="button"
@@ -294,11 +294,11 @@ export default function DevicesPage() {
                     style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
                   >
                     {copied ? <Check size={14} /> : <Copy size={14} />}
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? "Copiado" : "Copiar"}
                   </button>
                 </div>
                 <p style={{ marginBottom: 0, fontSize: "0.85rem" }}>
-                  Enter this code in the SproutShield child app. It expires in 24 hours.
+                  Introduza este código na aplicação AMPARO da criança. Expira em 24 horas.
                 </p>
               </div>
             )}

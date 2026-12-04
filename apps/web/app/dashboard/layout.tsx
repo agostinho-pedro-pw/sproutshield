@@ -8,12 +8,12 @@ import AuthGuard from "@/components/AuthGuard";
 import { api } from "@/lib/api";
 
 const navItems = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/dashboard/family", label: "Family" },
-  { href: "/dashboard/devices", label: "Devices" },
-  { href: "/dashboard/usage", label: "Usage" },
-  { href: "/dashboard/alerts", label: "Alerts" },
-  { href: "/dashboard/location", label: "Location" },
+  { href: "/dashboard", label: "Visão geral" },
+  { href: "/dashboard/family", label: "Família" },
+  { href: "/dashboard/devices", label: "Dispositivos" },
+  { href: "/dashboard/usage", label: "Utilização" },
+  { href: "/dashboard/alerts", label: "Alertas" },
+  { href: "/dashboard/location", label: "Localização" },
 ];
 
 function useAlertCount() {
@@ -74,10 +74,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <AuthGuard>
       <div>
         <header className="navbar">
-          <Link href="/dashboard" className="brand" aria-label="SproutShield home">
+          <Link href="/dashboard" className="brand" aria-label="Início do AMPARO">
             <Shield className="brand-icon-shield" size={22} />
             <Leaf className="brand-icon-leaf" size={18} />
-            <span>SproutShield</span>
+            <span>AMPARO</span>
           </Link>
           <nav>
             {navItems.map((item) => (
@@ -89,7 +89,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               />
             ))}
             <button onClick={logout} className="secondary" style={{ padding: "0.4rem 0.75rem" }}>
-              Log out
+              Terminar sessão
             </button>
           </nav>
         </header>

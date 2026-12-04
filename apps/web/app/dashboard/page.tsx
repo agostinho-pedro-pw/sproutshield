@@ -113,18 +113,18 @@ export default function DashboardPage() {
   }, [family]);
 
   if (loading) {
-    return <div className="container">Loading…</div>;
+    return <div className="container">A carregar…</div>;
   }
 
   return (
     <div className="container">
       <div style={{ marginBottom: "1rem" }}>
-        <h1 style={{ margin: 0 }}>Dashboard</h1>
+        <h1 style={{ margin: 0 }}>Painel</h1>
         {family && (
           <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.95rem" }}>
             {stats.highSeverityAlerts > 0
-              ? `${stats.highSeverityAlerts} high-severity alert${stats.highSeverityAlerts === 1 ? "" : "s"} to review for ${family.name}.`
-              : `Everything looks calm for ${family.name} today.`}
+              ? `Alertas graves por rever (${family.name}): ${stats.highSeverityAlerts}.`
+              : `Hoje está tudo calmo (${family.name}).`}
           </p>
         )}
       </div>
@@ -133,10 +133,10 @@ export default function DashboardPage() {
 
       {!family ? (
         <div className="card" style={{ maxWidth: 500, margin: "0 auto" }}>
-          <h2 style={{ marginTop: 0 }}>Welcome!</h2>
-          <p>Create your family to start pairing devices.</p>
+          <h2 style={{ marginTop: 0 }}>Bem-vindo!</h2>
+          <p>Crie a sua família para começar a emparelhar dispositivos.</p>
           <Link href="/dashboard/family" className="button">
-            Create family
+            Criar família
           </Link>
         </div>
       ) : (
@@ -151,7 +151,7 @@ export default function DashboardPage() {
             <Link href="/dashboard/usage" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <Clock size={20} style={{ color: "var(--primary)" }} />
-                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Screen time today</div>
+                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Tempo de ecrã hoje</div>
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>
                 {formatDuration(stats.screenTimeToday)}
@@ -161,7 +161,7 @@ export default function DashboardPage() {
             <Link href="/dashboard/alerts" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <AlertTriangle size={20} style={{ color: "var(--danger)" }} />
-                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>High-severity alerts</div>
+                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Alertas graves</div>
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>{stats.highSeverityAlerts}</div>
             </Link>
@@ -169,7 +169,7 @@ export default function DashboardPage() {
             <Link href="/dashboard/alerts" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <Bell size={20} style={{ color: "var(--warning)" }} />
-                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Total alerts</div>
+                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Total de alertas</div>
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>{stats.totalAlerts}</div>
             </Link>
@@ -177,7 +177,7 @@ export default function DashboardPage() {
             <Link href="/dashboard/devices" className="card" style={{ color: "inherit", display: "block" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
                 <Monitor size={20} style={{ color: "var(--primary)" }} />
-                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Devices online</div>
+                <div style={{ color: "var(--muted)", fontSize: "0.875rem" }}>Dispositivos online</div>
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>
                 {stats.onlineDevices} <span style={{ fontSize: "0.875rem", color: "var(--muted)", fontWeight: 500 }}>/{family.devices.length}</span>
@@ -194,24 +194,24 @@ export default function DashboardPage() {
           >
             <Link href="/dashboard/devices" className="button" style={{ justifyContent: "flex-start" }}>
               <Plus size={18} />
-              Pair a new device
+              Emparelhar dispositivo
             </Link>
             <Link href="/dashboard/alerts" className="button secondary" style={{ justifyContent: "flex-start" }}>
               <Bell size={18} />
-              View alerts
+              Ver alertas
             </Link>
             <Link href="/dashboard/location" className="button secondary" style={{ justifyContent: "flex-start" }}>
               <MapPin size={18} />
-              View locations
+              Ver localizações
             </Link>
           </div>
 
           {recentAlerts.length > 0 && (
             <div className="card" style={{ marginBottom: "1.5rem" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
-                <h2 style={{ margin: 0 }}>Recent alerts</h2>
+                <h2 style={{ margin: 0 }}>Alertas recentes</h2>
                 <Link href="/dashboard/alerts" className="button secondary" style={{ padding: "0.35rem 0.7rem", fontSize: "0.85rem" }}>
-                  View all
+                  Ver todos
                 </Link>
               </div>
               <ul className="list">
@@ -228,7 +228,7 @@ export default function DashboardPage() {
                               : "badge-green"
                           }`}
                         >
-                          {alert.severity}
+                          {alert.severity === "high" ? "alta" : alert.severity === "medium" ? "média" : "baixa"}
                         </span>
                         <strong>{formatCategory(alert.category)}</strong>
                         <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
@@ -245,15 +245,15 @@ export default function DashboardPage() {
 
           <div className="card">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>
-              <h2 style={{ margin: 0 }}>Devices</h2>
+              <h2 style={{ margin: 0 }}>Dispositivos</h2>
               <Link href="/dashboard/devices" className="button secondary" style={{ padding: "0.4rem 0.75rem" }}>
                 <Settings size={16} />
-                Manage
+                Gerir
               </Link>
             </div>
 
             {family.devices.length === 0 ? (
-              <p>No devices paired yet. <Link href="/dashboard/devices">Pair one now</Link>.</p>
+              <p>Ainda não há dispositivos emparelhados. <Link href="/dashboard/devices">Emparelhar agora</Link>.</p>
             ) : (
               <ul className="list">
                 {family.devices.map((device) => (
@@ -275,16 +275,16 @@ export default function DashboardPage() {
                           />
                           {isOnline(device.last_check_in) ? "Online" : "Offline"} · {" "}
                           {formatPlatform(device.platform)} · {" "}
-                          {device.last_check_in ? `Last contact ${formatRelative(device.last_check_in)}` : "No contact yet"}
+                          {device.last_check_in ? `Último contacto ${formatRelative(device.last_check_in)}` : "Sem contacto"}
                         </div>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: "0.5rem" }}>
                       <Link href={`/dashboard/devices/${device.id}/policy`} className="button secondary" style={{ padding: "0.35rem 0.6rem", fontSize: "0.85rem" }}>
-                        Policy
+                        Regras
                       </Link>
                       <Link href={`/dashboard/devices/${device.id}/usage`} className="button secondary" style={{ padding: "0.35rem 0.6rem", fontSize: "0.85rem" }}>
-                        Usage
+                        Utilização
                       </Link>
                     </div>
                   </li>
@@ -297,8 +297,8 @@ export default function DashboardPage() {
             <h2 style={{ marginTop: 0 }}>{family.name}</h2>
             <p style={{ color: "var(--muted)", marginBottom: 0 }}>
               <Users size={16} style={{ verticalAlign: "text-bottom", marginRight: "0.35rem" }} />
-              {family.members.length} member{family.members.length !== 1 ? "s" : ""} ·{" "}
-              {family.devices.length} device{family.devices.length !== 1 ? "s" : ""}
+              {family.members.length} membro{family.members.length !== 1 ? "s" : ""} ·{" "}
+              {family.devices.length} dispositivo{family.devices.length !== 1 ? "s" : ""}
             </p>
           </div>
         </>
