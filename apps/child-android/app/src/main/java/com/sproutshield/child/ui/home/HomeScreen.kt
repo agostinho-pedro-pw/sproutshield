@@ -25,7 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.sproutshield.child.data.model.toPolicy
 import com.sproutshield.child.data.remote.model.AlertRequest
 import com.sproutshield.child.data.repository.ChildRepository
-import com.sproutshield.child.ml.TextRiskAnalyzer
+import com.sproutshield.child.ml.CompositeTextRiskAnalyzer
+import com.sproutshield.child.ml.ITextRiskAnalyzer
 import com.sproutshield.child.service.AlertReporter
 import com.sproutshield.child.service.PolicyCache
 import com.sproutshield.child.service.SproutWorker
@@ -50,7 +51,7 @@ fun HomeScreen(
     val repository = remember { ChildRepository.getInstance(context) }
     val alertReporter = remember { AlertReporter.getInstance(context) }
 
-    var analyzer by remember { mutableStateOf<TextRiskAnalyzer?>(null) }
+    var analyzer by remember { mutableStateOf<ITextRiskAnalyzer?>(null) }
     var modelStatus by remember { mutableStateOf<String?>("Loading model...") }
 
     var syncStatus by remember { mutableStateOf<String?>(null) }
@@ -61,13 +62,9 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) {
         analyzer = withContext(Dispatchers.IO) {
-            TextRiskAnalyzer.create(context)
+            CompositeTextRiskAnalyzer.create(context)
         }
-        modelStatus = if (analyzer == null) {
-            "Model not loaded. Run scripts/fetch-keeper.sh and rebuild."
-        } else {
-            null
-        }
+        modelStatus = null
     }
 
     fun manualSync() {

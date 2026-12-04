@@ -37,7 +37,7 @@ This document is for autonomous AI agents (Claude Code, Codex, OpenCode, Hermes 
 
 - Close the issue with a summary of what changed and how it was verified.
 - If the work produced user-facing changes, update `README.md`, `docs/SETUP.md`, or the relevant feature docs.
-- When releasing changes to the Windows child agent (`apps/child-windows/`), bump `#define MyAppVersion` in `apps/child-windows/src/SproutShield.ChildWindows.Installer/sproutshield-child-windows.iss` and push a matching `vX.Y.Z` tag to `origin` so GitHub Actions builds a new release installer.
+- When releasing changes to the Windows child agent (`apps/child-windows/`), keep `apps/child-windows/Directory.Build.props` (`Version`/`AssemblyVersion`/`FileVersion`/`InformationalVersion`) and `#define MyAppVersion` in `apps/child-windows/src/SproutShield.ChildWindows.Installer/sproutshield-child-windows.iss` synchronized with the matching `vX.Y.Z` tag pushed to `origin` so GitHub Actions builds a release installer whose `.exe` binaries carry the exact tag version.
 
 ## Never do
 

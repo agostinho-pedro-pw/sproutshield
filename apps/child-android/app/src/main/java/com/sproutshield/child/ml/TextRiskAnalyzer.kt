@@ -19,10 +19,12 @@ import java.nio.LongBuffer
 class TextRiskAnalyzer private constructor(
     private val session: OrtSession,
     private val tokenizer: KeeperTokenizer,
-    private val minRisk: Float
-) {
+    override var minRisk: Float
+) : ITextRiskAnalyzer {
 
-    fun analyze(text: String): RiskResult? {
+    override val name: String = LighthouseConfig.NAME
+
+    override fun analyze(text: String): RiskResult? {
         if (text.isBlank()) return null
         val t0 = System.nanoTime()
         val probs = run(text) ?: return null

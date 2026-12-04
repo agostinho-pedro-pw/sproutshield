@@ -8,7 +8,8 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityNodeInfo
-import com.sproutshield.child.ml.TextRiskAnalyzer
+import com.sproutshield.child.ml.CompositeTextRiskAnalyzer
+import com.sproutshield.child.ml.RollingTextWindow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,12 +30,13 @@ import java.security.MessageDigest
 class ScreenTextAnalyzer(service: AccessibilityService) {
 
     private val context = service.applicationContext
-    private val analyzer = TextRiskAnalyzer.create(service)
+    private val analyzer = CompositeTextRiskAnalyzer.create(service)
+    private val rollingWindow = RollingTextWindow()
+    private val lastFingerprints = mutableMapOf<String, String>()
     private val alertReporter = AlertReporter.getInstance(service)
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private var lastAnalyzedText: String? = null
     private var lastAnalyzedAt = 0L
     private var screenOn = true
     private var lowBattery = false
@@ -84,7 +86,6 @@ class ScreenTextAnalyzer(service: AccessibilityService) {
      * Calls are debounced and duplicate text is skipped to avoid draining battery.
      */
     fun analyze(root: AccessibilityNodeInfo?, packageName: String) {
-        if (analyzer == null) return
         if (root == null) return
 
         val settings = PolicyCache.current().mlSettings
@@ -101,15 +102,19 @@ class ScreenTextAnalyzer(service: AccessibilityService) {
         scope.launch {
             val text = extractText(root, settings.maxTextLength)
             if (text.isBlank()) return@launch
-            if (text == lastAnalyzedText) return@launch
-            lastAnalyzedText = text
 
-            val result = analyzer.analyze(text) ?: return@launch
+            val windowResult = rollingWindow.append(packageName, text, settings.maxTextLength)
+            if (!windowResult.hasNewContent || windowResult.windowText.isBlank()) return@launch
+
+            val fingerprint = hash(windowResult.windowText)
+            if (lastFingerprints[packageName] == fingerprint) return@launch
+            lastFingerprints[packageName] = fingerprint
+
+            val result = analyzer.analyze(windowResult.windowText) ?: return@launch
             if (result.severity !in REPORT_SEVERITIES) return@launch
 
-            val fingerprint = hash(text)
             alertReporter.report(
-                category = "risk_detected",
+                category = result.category,
                 severity = result.severity,
                 summary = "${result.category.replaceFirstChar { it.uppercase() }} detected in $packageName",
                 details = buildString {

@@ -35,14 +35,14 @@ for DEST in "${DESTS[@]}"; do
 JSON
 done
 
-# Also download the Windows secondary toxicity model (MiniLMv2-toxic-jigsaw-onnx, Apache 2.0, ~21.8 MB)
-# into the Windows keeper directory only (keeps the Android APK lightweight).
+# Also download the secondary toxicity model (MiniLMv2-toxic-jigsaw-onnx, Apache 2.0, ~21.8 MB)
+# into all target destinations (Windows and Android) so both apps use the same ensemble.
 TOXIC_REPO="minuva/MiniLMv2-toxic-jigsaw-onnx"
-if [[ -z "$OUTPUT_DIR" ]]; then
-    echo "Downloading MiniLMv2-toxic-jigsaw-onnx into $WINDOWS_MODELS_DIR..."
-    curl -fL "https://huggingface.co/$TOXIC_REPO/resolve/main/model_optimized_quantized.onnx" -o "$WINDOWS_MODELS_DIR/toxic.onnx"
-    curl -fL "https://huggingface.co/$TOXIC_REPO/resolve/main/vocab.txt" -o "$WINDOWS_MODELS_DIR/toxic-vocab.txt"
-fi
+echo "Downloading MiniLMv2-toxic-jigsaw-onnx into ${DESTS[*]}..."
+for DEST in "${DESTS[@]}"; do
+    curl -fL "https://huggingface.co/$TOXIC_REPO/resolve/main/model_optimized_quantized.onnx" -o "$DEST/toxic.onnx"
+    curl -fL "https://huggingface.co/$TOXIC_REPO/resolve/main/vocab.txt" -o "$DEST/toxic-vocab.txt"
+done
 
 echo "Done. Files:"
 for DEST in "${DESTS[@]}"; do
