@@ -1,13 +1,14 @@
 import secrets
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_device, get_current_user, get_db
 from app.core.config import settings
 from app.core.geoip import geoip_service
+from app.core.notifications import AlertNotification, notification_service
 from app.core.security import create_access_token, get_password_hash
 from app.crud import get_family, update_device_child
 from app.db.models import Device, User, utc_now
@@ -273,6 +274,7 @@ def update_policy(
 def ingest_alert(
     device_id: str,
     payload: AlertPayload,
+    background_tasks: BackgroundTasks,
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db),
 ):
@@ -293,6 +295,19 @@ def ingest_alert(
     db.add(alert)
     db.commit()
     db.refresh(alert)
+
+    background_tasks.add_task(
+        notification_service.notify_alert,
+        AlertNotification(
+            alert_id=alert.id,
+            device_id=device.id,
+            device_name=device.name,
+            category=alert.category,
+            severity=alert.severity,
+            summary=alert.summary,
+            confidence=alert.confidence,
+        ),
+    )
 
     return {"id": alert.id, "received": True}
 

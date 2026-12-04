@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     ip_geo_public_ip_echo_url: str = "https://api.ipify.org"
     ip_geo_trust_proxy_headers: bool = True
 
+    # Optional parent push notifications (ntfy / generic webhook)
+    notify_enabled: bool = False
+    notify_ntfy_url: str = ""
+    notify_ntfy_token: str = ""
+    notify_webhook_url: str = ""
+    notify_min_severity: str = "high"
+    notify_dashboard_url: str = ""
+    notify_cooldown_seconds: int = 120
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
