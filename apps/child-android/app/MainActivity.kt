@@ -1,0 +1,125 @@
+package com.sproutshield.child
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import com.sproutshield.child.data.local.SecureStorage
+import com.sproutshield.child.service.SproutAccessibilityService
+import com.sproutshield.child.service.SproutWorker
+import com.sproutshield.child.ui.home.HomeScreen
+import com.sproutshield.child.ui.pairing.PairingScreen
+import com.sproutshield.child.ui.pairing.PairingViewModel
+import com.sproutshield.child.ui.theme.SproutShieldTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val secureStorage by lazy { SecureStorage.getInstance(this) }
+    private val pairingViewModel: PairingViewModel by viewModels()
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        // Best-effort permission handling. If denied, location uploads are skipped
+        // gracefully by the worker; the app still pairs and enforces app rules.
+        val granted = results.entries.any { it.value }
+        if (granted) {
+            SproutWorker.schedule(this)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val blockedPackage = intent?.getStringExtra(SproutAccessibilityService.EXTRA_BLOCKED_PACKAGE)
+
+        setContent {
+            SproutShieldTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    SproutShieldApp(
+                        blockedPackage = blockedPackage,
+                        startPaired = secureStorage.isPaired,
+                        onPaired = {
+                            requestLocationPermission()
+                            SproutWorker.schedule(this)
+                        },
+                        onSignOut = {
+                            secureStorage.clear()
+                            recreate()
+                        },
+                        pairingViewModel = pairingViewModel
+                    )
+                }
+            }
+        }
+    }
+
+    private fun requestLocationPermission() {
+        val permissions = mutableListOf(
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            permissions.add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        }
+
+        val toRequest = permissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (toRequest.isNotEmpty()) {
+            permissionLauncher.launch(toRequest.toTypedArray())
+        } else {
+            SproutWorker.schedule(this)
+        }
+    }
+}
+
+@Composable
+private fun SproutShieldApp(
+    blockedPackage: String?,
+    startPaired: Boolean,
+    onPaired: () -> Unit,
+    onSignOut: () -> Unit,
+    pairingViewModel: PairingViewModel
+) {
+    var showHome by remember { mutableStateOf(startPaired) }
+
+    if (showHome) {
+        HomeScreen(
+            blockedPackage = blockedPackage,
+            onSignOut = {
+                onSignOut()
+                showHome = false
+            }
+        )
+    } else {
+        PairingScreen(
+            viewModel = pairingViewModel,
+            onPaired = {
+                showHome = true
+                onPaired()
+            }
+        )
+    }
+}

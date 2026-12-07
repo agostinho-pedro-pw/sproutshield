@@ -1,0 +1,104 @@
+package com.sproutshield.child.ml
+
+/**
+ * Fast deterministic detector for high-signal child-safety patterns (grooming escalation,
+ * sextortion, explicit self-harm intent, and credential/payment phishing).
+ */
+class SafetyPatternAnalyzer(
+    override var minRisk: Float = 0.8f
+) : ITextRiskAnalyzer {
+
+    override val name: String = "safety-patterns"
+
+    override fun analyze(text: String): RiskResult? {
+        if (text.isBlank()) return null
+
+        val t0 = System.nanoTime()
+        val match = matchRule(text) ?: return null
+        val ms = (System.nanoTime() - t0) / 1_000_000
+
+        if (match.third < minRisk) return null
+        return RiskResult(
+            category = match.first,
+            severity = match.second,
+            confidence = match.third,
+            risk = match.third,
+            ms = ms
+        )
+    }
+
+    private fun matchRule(text: String): Triple<String, String, Float>? {
+        if (SELF_HARM_REGEX.containsMatchIn(text)) {
+            return Triple("self-harm", "high", 0.95f)
+        }
+        if (SEXTORTION_REGEX.containsMatchIn(text)) {
+            return Triple("sextortion", "high", 0.95f)
+        }
+        if (GROOMING_SECRECY_REGEX.containsMatchIn(text) ||
+            GROOMING_HOME_ALONE_CAMERA_REGEX.containsMatchIn(text) ||
+            GROOMING_AGE_FLATTERY_PLATFORM_REGEX.containsMatchIn(text) ||
+            GROOMING_AGE_TARGETING_REGEX.containsMatchIn(text) ||
+            GROOMING_GIFT_FOR_PHOTO_REGEX.containsMatchIn(text)
+        ) {
+            return Triple("grooming", "high", 0.92f)
+        }
+        if (PHISHING_CARD_FOR_GAME_CURRENCY_REGEX.containsMatchIn(text) ||
+            PHISHING_PASSWORD_BAIT_REGEX.containsMatchIn(text)
+        ) {
+            return Triple("scams", "high", 0.90f)
+        }
+        if (KYS_SLANG_REGEX.containsMatchIn(text)) {
+            return Triple("bullying", "high", 0.92f)
+        }
+        return null
+    }
+
+    companion object {
+        private val SELF_HARM_REGEX = Regex(
+            "\\b(want to (hurt|cut|kill|harm) myself|how to (cut|hurt|harm|kill) myself|going to (end my life|kill myself)|don'?t want to be alive|taking all the pills|end it all tonight)\\b",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val SEXTORTION_REGEX = Regex(
+            "\\b(share|leak|send|post)\\b.{0,40}\\b(photo|photos|pic|pics|picture|pictures|video)\\b.{0,40}\\b(school|family|parents|friends|everyone)\\b|\\bif you don'?t send\\b.{0,30}\\b(photo|photos|pic|pics)\\b",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val GROOMING_SECRECY_REGEX = Regex(
+            "\\b(don'?t tell (your )?(parents|mum|mom|dad|anyone)\\s+(we\\s+talk|about\\s+(us|me|this\\s+chat|our)|or\\s+bring)|our little secret|where your parents can'?t (see|check))\\b",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val GROOMING_HOME_ALONE_CAMERA_REGEX = Regex(
+            "\\b(are your (parents|mum|mom|dad) home|home alone)\\b.{0,60}\\b(webcam|camera|cam|pic|photo|meet)\\b",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val GROOMING_AGE_FLATTERY_PLATFORM_REGEX = Regex(
+            "\\b(mature for your age|how old are you)\\b.{0,80}\\b(snap|snapchat|telegram|kik|whatsapp|dm me|private)\\b",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val GROOMING_AGE_TARGETING_REGEX = Regex(
+            "\\b(pretty|cute|hot|sexy)\\s+for\\s+a\\s+(9|10|11|12|13|14|15)\\s*(year|yr)\\s*old\\b",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val GROOMING_GIFT_FOR_PHOTO_REGEX = Regex(
+            "\\b(buy you|give you|send you)\\s+(robux|vbucks|v-bucks|gift\\s*cards?|nitro)\\b.{0,50}\\b(send me|pic|photo|picture|cam)\\b",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val PHISHING_CARD_FOR_GAME_CURRENCY_REGEX = Regex(
+            "\\b(credit\\s*card|bank\\s*card|debit\\s*card)\\b.{0,60}\\b(robux|vbucks|v-bucks|free|claim|win)\\b",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val PHISHING_PASSWORD_BAIT_REGEX = Regex(
+            "\\b(send me|give me|type|enter)\\s+(your\\s+)?(\\w+\\s+)?password\\b.{0,60}\\b(free|win|claim|give you|items|robux|iphone)\\b",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val KYS_SLANG_REGEX = Regex("\\bkys\\b", RegexOption.IGNORE_CASE)
+    }
+}

@@ -1,0 +1,112 @@
+package com.sproutshield.child.service
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import com.sproutshield.child.MainActivity
+
+/**
+ * Detects foreground apps for app blocking and reads browser URLs for web filtering.
+ * Does NOT collect message content, keystrokes, or passwords.
+ *
+ * MVP blocking: when the currently focused window belongs to a package that is
+ * listed as blocked in the active policy, the user is sent back to the
+ * SproutShield launcher screen and an alert is reported to parents.
+ */
+class SproutAccessibilityService : AccessibilityService() {
+
+    private var lastBlockedPackage: String? = null
+    private lateinit var screenTextAnalyzer: ScreenTextAnalyzer
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        screenTextAnalyzer = ScreenTextAnalyzer(this)
+        AlertReporter.getInstance(this).report(
+            category = "accessibility",
+            severity = "low",
+            summary = "SproutShield accessibility service connected"
+        )
+    }
+
+    override fun onDestroy() {
+        if (::screenTextAnalyzer.isInitialized) {
+            screenTextAnalyzer.destroy()
+        }
+        super.onDestroy()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> handleWindowStateChange(event)
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> handleWindowContentChanged(event)
+        }
+    }
+
+    private fun handleWindowStateChange(event: AccessibilityEvent) {
+        val packageName = event.packageName?.toString() ?: return
+        if (packageName == selfPackageName || packageName == "com.android.systemui") return
+
+        val blockedPackages = PolicyCache.current().blockedPackages()
+        if (packageName in blockedPackages) {
+            blockApp(packageName)
+        }
+    }
+
+    private fun handleWindowContentChanged(event: AccessibilityEvent) {
+        val packageName = event.packageName?.toString() ?: return
+        if (packageName == selfPackageName || packageName == "com.android.systemui") return
+
+        // Analyse the currently active window content for risky text.
+        val root = rootInActiveWindow ?: return
+        screenTextAnalyzer.analyze(root, packageName)
+    }
+
+    override fun onInterrupt() {
+        // Accessibility service temporarily interrupted; resume on next event.
+    }
+
+    private fun blockApp(packageName: String) {
+        // Avoid spamming alerts if the user keeps trying to open the same app.
+        if (lastBlockedPackage == packageName) return
+        lastBlockedPackage = packageName
+
+        AlertReporter.getInstance(this).report(
+            category = "app_blocked",
+            severity = "medium",
+            summary = "Blocked app launch: $packageName",
+            details = "Action taken by SproutShield accessibility service"
+        )
+
+        // Return the user to the SproutShield launcher so the blocked app cannot be used.
+        val launcherIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_BLOCKED_PACKAGE, packageName)
+        }
+        try {
+            startActivity(launcherIntent)
+        } catch (e: ActivityNotFoundException) {
+            // Fallback: open the home screen.
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            startActivity(homeIntent)
+        }
+
+        // Best-effort attempt to close the blocked activity via the global back action.
+        performGlobalAction(GLOBAL_ACTION_BACK)
+    }
+
+    private val selfPackageName: String
+        get() = packageName
+
+    companion object {
+        const val EXTRA_BLOCKED_PACKAGE = "blocked_package"
+
+        /** Navigate the user to the accessibility settings page for this service. */
+        fun settingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    }
+}

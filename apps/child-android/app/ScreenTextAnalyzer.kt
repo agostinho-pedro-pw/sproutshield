@@ -1,0 +1,176 @@
+package com.sproutshield.child.service
+
+import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.PowerManager
+import android.view.accessibility.AccessibilityNodeInfo
+import com.sproutshield.child.ml.CompositeTextRiskAnalyzer
+import com.sproutshield.child.ml.RollingTextWindow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.security.MessageDigest
+
+/**
+ * Reads on-screen text via the AccessibilityService and runs the on-device
+ * Lighthouse Keeper classifier against it.
+ *
+ * Behaviour is controlled by [PolicyCache.current().mlSettings] so parents can
+ * choose scan mode, interval, and power-saving options from the dashboard.
+ *
+ * Raw text never leaves the device. Only the category, severity, and a content
+ * fingerprint are included in parent alerts.
+ */
+class ScreenTextAnalyzer(service: AccessibilityService) {
+
+    private val context = service.applicationContext
+    private val analyzer = CompositeTextRiskAnalyzer.create(service)
+    private val rollingWindow = RollingTextWindow()
+    private val lastFingerprints = mutableMapOf<String, String>()
+    private val alertReporter = AlertReporter.getInstance(service)
+    private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private var lastAnalyzedAt = 0L
+    private var screenOn = true
+    private var lowBattery = false
+
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOn = false
+                Intent.ACTION_SCREEN_ON -> screenOn = true
+                Intent.ACTION_BATTERY_LOW -> lowBattery = true
+                Intent.ACTION_BATTERY_OKAY -> lowBattery = false
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                    val pct = if (scale > 0) level * 100 / scale else 100
+                    lowBattery = pct <= LOW_BATTERY_PCT
+                }
+            }
+        }
+    }
+
+    init {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_BATTERY_LOW)
+            addAction(Intent.ACTION_BATTERY_OKAY)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        context.registerReceiver(powerReceiver, filter)
+        lowBattery = isLowBatteryNow()
+        screenOn = powerManager.isInteractive
+    }
+
+    fun destroy() {
+        scope.cancel()
+        try {
+            context.unregisterReceiver(powerReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Already unregistered.
+        }
+    }
+
+    /**
+     * Analyse the accessibility node tree for the currently focused window.
+     *
+     * Calls are debounced and duplicate text is skipped to avoid draining battery.
+     */
+    fun analyze(root: AccessibilityNodeInfo?, packageName: String) {
+        if (root == null) return
+
+        val settings = PolicyCache.current().mlSettings
+        if (!settings.screenTextAnalysisEnabled) return
+        if (!PolicyCache.current().shouldScanPackage(packageName)) return
+        if (settings.pauseWhenScreenOff && !screenOn) return
+        if (settings.pauseOnLowBattery && lowBattery) return
+
+        val debounceMs = settings.scanIntervalSeconds * 1000L
+        val now = System.currentTimeMillis()
+        if (now - lastAnalyzedAt < debounceMs) return
+        lastAnalyzedAt = now
+
+        scope.launch {
+            val text = extractText(root, settings.maxTextLength)
+            if (text.isBlank()) return@launch
+
+            val windowResult = rollingWindow.append(packageName, text, settings.maxTextLength)
+            if (!windowResult.hasNewContent || windowResult.windowText.isBlank()) return@launch
+
+            val fingerprint = hash(windowResult.windowText)
+            if (lastFingerprints[packageName] == fingerprint) return@launch
+            lastFingerprints[packageName] = fingerprint
+
+            val result = analyzer.analyze(windowResult.windowText) ?: return@launch
+            if (result.severity !in REPORT_SEVERITIES) return@launch
+
+            alertReporter.report(
+                category = result.category,
+                severity = result.severity,
+                summary = "${result.category.replaceFirstChar { it.uppercase() }} detected in $packageName",
+                details = buildString {
+                    append("Severity: ${result.severity}")
+                    append(", confidence: ${"%.1f".format(result.confidence * 100)}%")
+                    append(", inference: ${result.ms}ms")
+                    append(", fingerprint: $fingerprint")
+                }
+            )
+        }
+    }
+
+    private fun extractText(node: AccessibilityNodeInfo?, maxLength: Int): String {
+        if (node == null) return ""
+        val sb = StringBuilder()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(node)
+        while (queue.isNotEmpty() && sb.length < maxLength) {
+            val n = queue.removeFirst()
+            n.text?.toString()?.let {
+                if (it.isNotBlank() && sb.length + it.length + 1 <= maxLength) {
+                    sb.appendLine(it)
+                }
+            }
+            n.contentDescription?.toString()?.let {
+                if (it.isNotBlank() && sb.length + it.length + 1 <= maxLength) {
+                    sb.appendLine(it)
+                }
+            }
+            for (i in 0 until n.childCount) {
+                if (sb.length >= maxLength) break
+                n.getChild(i)?.let { queue.add(it) }
+            }
+            n.recycle()
+        }
+        return sb.toString().trim()
+    }
+
+    private fun hash(text: String): String {
+        val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
+        return MessageDigest.getInstance("SHA-256")
+            .digest(normalized.toByteArray())
+            .take(8)
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isLowBatteryNow(): Boolean {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val pct = if (scale > 0) level * 100 / scale else 100
+        return pct <= LOW_BATTERY_PCT
+    }
+
+    companion object {
+        private const val LOW_BATTERY_PCT = 20
+        private val REPORT_SEVERITIES = setOf("high", "review")
+    }
+}
