@@ -55,7 +55,7 @@ fun PairingScreen(
     val context = LocalContext.current
 
     var pairingCode by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Child device") }
+    var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Telemóvel da criança") }
     var useMock by remember { mutableStateOf(false) }
     var customBaseUrl by remember { mutableStateOf("") }
 
@@ -160,7 +160,7 @@ fun PairingScreen(
 
         if (useMock) {
             Text(
-                text = "The mock backend simulates pairing and returns a sample blocking policy without a real server.",
+                text = "O servidor de teste simula a associação e aplica regras de exemplo, sem um servidor real.",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp)
             )

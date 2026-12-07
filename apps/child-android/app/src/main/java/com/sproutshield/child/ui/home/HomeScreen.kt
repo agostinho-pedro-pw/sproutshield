@@ -65,7 +65,7 @@ fun HomeScreen(
     val alertReporter = remember { AlertReporter.getInstance(context) }
 
     var analyzer by remember { mutableStateOf<ITextRiskAnalyzer?>(null) }
-    var modelStatus by remember { mutableStateOf<String?>("Loading model...") }
+    var modelStatus by remember { mutableStateOf<String?>("A carregar o modelo...") }
 
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var isSyncing by remember { mutableStateOf(false) }
@@ -88,14 +88,14 @@ fun HomeScreen(
             repository.syncPolicy().onSuccess { response ->
                 val policy = response.toPolicy()
                 PolicyCache.update(policy)
-                results.add("Policy v${policy.version} synced")
+                results.add("Regras v${policy.version} sincronizadas")
             }.onFailure {
-                results.add("Policy failed: ${it.localizedMessage}")
+                results.add("Falha nas regras: ${it.localizedMessage}")
             }
             repository.checkIn().onSuccess {
-                results.add("Checked in")
+                results.add("Ligação confirmada")
             }.onFailure {
-                results.add("Check-in failed: ${it.localizedMessage}")
+                results.add("Falha ao confirmar a ligação: ${it.localizedMessage}")
             }
             syncStatus = results.joinToString("\n")
             isSyncing = false
@@ -108,12 +108,12 @@ fun HomeScreen(
                 AlertRequest(
                     category = "manual_test",
                     severity = "low",
-                    summary = "Manual test alert from child device"
+                    summary = "Alerta de teste enviado do dispositivo da criança"
                 )
             ).onSuccess {
-                syncStatus = "Test alert sent"
+                syncStatus = "Alerta de teste enviado"
             }.onFailure {
-                syncStatus = "Alert failed: ${it.localizedMessage}"
+                syncStatus = "Falha no alerta: ${it.localizedMessage}"
             }
         }
     }
@@ -121,11 +121,11 @@ fun HomeScreen(
     fun analyzeTestMessage() {
         val currentAnalyzer = analyzer
         if (currentAnalyzer == null) {
-            riskStatus = "Model not loaded. Run scripts/fetch-keeper.sh and rebuild."
+            riskStatus = "Modelo de análise não carregado."
             return
         }
         if (testMessage.isBlank()) {
-            riskStatus = "Enter a message to analyse"
+            riskStatus = "Escreva uma mensagem para analisar"
             return
         }
         isAnalyzing = true
@@ -138,13 +138,13 @@ fun HomeScreen(
                     alertReporter.report(
                         category = "risk_detected",
                         severity = "high",
-                        summary = "High-risk ${result.category} detected",
-                        details = "Confidence: ${"%.1f".format(result.confidence * 100)}%, inference: ${result.ms}ms"
+                        summary = "Risco elevado detetado: ${categoryLabel(result.category)}",
+                        details = "Confiança: ${"%.1f".format(result.confidence * 100)}%, tempo de análise: ${result.ms}ms"
                     )
                 }
-                "${result.category} — ${result.severity} (${"%.1f".format(result.confidence * 100)}%) in ${result.ms}ms"
+                "${categoryLabel(result.category)} — ${severityLabel(result.severity)} (${"%.1f".format(result.confidence * 100)}%) em ${result.ms}ms"
             } else {
-                "No risk detected"
+                "Nenhum risco detetado"
             }
         }
     }
@@ -166,7 +166,7 @@ fun HomeScreen(
             Text(stringResource(R.string.status_body))
             blockedPackage?.let {
                 Text(
-                    text = "\u26a0 $it is blocked by your parent.",
+                    text = "\u26a0 $it foi bloqueada pelos seus pais.",
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -252,4 +252,23 @@ private fun WideButton(
         }
         Text(text)
     }
+}
+
+/** Nomes apresentados no ecrã; os valores internos continuam em inglês. */
+private fun categoryLabel(category: String): String = when (category) {
+    "self_harm", "self-harm" -> "Autolesão"
+    "sextortion" -> "Extorsão sexual"
+    "grooming" -> "Aliciamento"
+    "scams" -> "Burla"
+    "violence" -> "Violência"
+    "bullying" -> "Bullying"
+    else -> category
+}
+
+private fun severityLabel(severity: String): String = when (severity) {
+    "high" -> "risco elevado"
+    "medium" -> "risco médio"
+    "low" -> "risco baixo"
+    "review" -> "a rever"
+    else -> severity
 }

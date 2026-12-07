@@ -153,8 +153,8 @@ class ChildRepository private constructor(context: Context) {
 }
 
 /** Thrown when an API call is made before the device has been paired. */
-class NotPairedException : Exception("Device is not paired")
+class NotPairedException : Exception("O dispositivo não está associado")
 
 /** Generic backend failure with HTTP status and optional body. */
 class ApiException(val statusCode: Int, val errorBody: String?) :
-    Exception("API error $statusCode: $errorBody")
+    Exception("Erro do servidor $statusCode: $errorBody")

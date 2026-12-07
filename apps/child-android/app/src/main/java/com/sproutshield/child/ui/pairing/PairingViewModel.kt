@@ -41,7 +41,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         baseUrl: String? = null
     ) {
         if (code.length < 6) {
-            _uiState.value = PairingUiState.Error("Pairing code must be at least 6 characters")
+            _uiState.value = PairingUiState.Error("O código deve ter pelo menos 6 caracteres")
             return
         }
 
@@ -57,7 +57,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
                 },
                 onFailure = { error ->
                     _uiState.value = PairingUiState.Error(
-                        error.localizedMessage ?: "Pairing failed. Please try again."
+                        error.localizedMessage ?: "Não foi possível associar. Tente novamente."
                     )
                 }
             )

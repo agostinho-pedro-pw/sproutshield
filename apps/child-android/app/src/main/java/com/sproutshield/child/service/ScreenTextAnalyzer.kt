@@ -116,10 +116,10 @@ class ScreenTextAnalyzer(service: AccessibilityService) {
             alertReporter.report(
                 category = result.category,
                 severity = result.severity,
-                summary = "${result.category.replaceFirstChar { it.uppercase() }} detected in $packageName",
+                summary = "Risco (${result.category}) detetado em $packageName",
                 details = buildString {
-                    append("Severity: ${result.severity}")
-                    append(", confidence: ${"%.1f".format(result.confidence * 100)}%")
+                    append("Gravidade: ${result.severity}")
+                    append(", confiança: ${"%.1f".format(result.confidence * 100)}%")
                     append(", inference: ${result.ms}ms")
                     append(", fingerprint: $fingerprint")
                 }

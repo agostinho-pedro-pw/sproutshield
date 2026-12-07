@@ -32,7 +32,7 @@ class MockSproutApi : SproutApi {
                 )
             )
         } else {
-            Response.error(404, okhttp3.ResponseBody.create(null, "Invalid pairing code"))
+            Response.error(404, okhttp3.ResponseBody.create(null, "Código de associação inválido"))
         }
     }
 

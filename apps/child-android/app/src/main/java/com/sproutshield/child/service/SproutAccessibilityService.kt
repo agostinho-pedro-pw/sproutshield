@@ -27,7 +27,7 @@ class SproutAccessibilityService : AccessibilityService() {
         AlertReporter.getInstance(this).report(
             category = "accessibility",
             severity = "low",
-            summary = "SproutShield accessibility service connected"
+            summary = "Serviço de acessibilidade do AMPARO ligado"
         )
     }
 
@@ -76,8 +76,8 @@ class SproutAccessibilityService : AccessibilityService() {
         AlertReporter.getInstance(this).report(
             category = "app_blocked",
             severity = "medium",
-            summary = "Blocked app launch: $packageName",
-            details = "Action taken by SproutShield accessibility service"
+            summary = "Abertura de aplicação bloqueada: $packageName",
+            details = "Ação do serviço de acessibilidade do AMPARO"
         )
 
         // Return the user to the SproutShield launcher so the blocked app cannot be used.
