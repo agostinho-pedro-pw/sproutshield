@@ -1,5 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SproutShield</string>
-    <string name="accessibility_service_description">SproutShield monitors the currently open app to enforce your family\'s screen-time and app-blocking rules, and scans on-screen text locally for signs of grooming, sextortion, self-harm, and other serious risks. Raw text never leaves the device.</string>
+    <string name="app_name">AMPARO</string>
+    <string name="accessibility_service_description">AMPARO monitors the currently open app to enforce your family\'s screen-time and app-blocking rules, and scans on-screen text locally for signs of grooming, sextortion, self-harm, and other serious risks. Raw text never leaves the device.</string>
+    <string name="welcome_tagline">Digital care and protection</string>
+    <string name="welcome_title">Protecting is also being there</string>
+    <string name="welcome_body">Build healthier and safer digital habits.</string>
+    <string name="welcome_start">Get started</string>
+    <string name="back">Back</string>
+    <string name="pairing_title">Pair this device</string>
+    <string name="pairing_body">Enter the pairing code from your parent\'s AMPARO dashboard.</string>
+    <string name="device_name">Device name</string>
+    <string name="pairing_code">Pairing code</string>
+    <string name="pair_device">Pair device</string>
+    <string name="use_mock">Use mock backend</string>
+    <string name="base_url">Custom base URL (optional)</string>
+    <string name="overview">Overview</string>
+    <string name="status_title">Status</string>
+    <string name="status_body">This device is paired with AMPARO.</string>
+    <string name="protection_title">Protection</string>
+    <string name="open_accessibility">Open accessibility settings</string>
+    <string name="sync_now">Sync now</string>
+    <string name="send_test_alert">Send test alert</string>
+    <string name="analysis_title">Message analysis</string>
+    <string name="test_message">Test message</string>
+    <string name="analyse_message">Analyse message</string>
+    <string name="sign_out">Sign out / unpair</string>
 </resources>

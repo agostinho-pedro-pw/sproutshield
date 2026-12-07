@@ -31,6 +31,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sproutshield.child.R
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.TextButton
 
 /**
  * Pairing screen where the child or parent enters the 6-character pairing code.
@@ -42,6 +48,7 @@ import com.sproutshield.child.R
 fun PairingScreen(
     viewModel: PairingViewModel,
     onPaired: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -52,6 +59,8 @@ fun PairingScreen(
     var useMock by remember { mutableStateOf(false) }
     var customBaseUrl by remember { mutableStateOf("") }
 
+    BackHandler(onBack = onBack)
+
     LaunchedEffect(uiState) {
         if (uiState is PairingUiState.Success) {
             onPaired()
@@ -61,17 +70,23 @@ fun PairingScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
+            Text(stringResource(R.string.back))
+        }
+
         Text(
-            text = stringResource(R.string.app_name),
+            text = stringResource(R.string.pairing_title),
             style = MaterialTheme.typography.headlineLarge
         )
 
         Text(
-            text = "Enter the pairing code from your parent's SproutShield app.",
+            text = stringResource(R.string.pairing_body),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp, bottom = 32.dp)
@@ -80,8 +95,9 @@ fun PairingScreen(
         OutlinedTextField(
             value = deviceName,
             onValueChange = { deviceName = it },
-            label = { Text("Device name") },
+            label = { Text(stringResource(R.string.device_name)) },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -90,8 +106,9 @@ fun PairingScreen(
         OutlinedTextField(
             value = pairingCode,
             onValueChange = { pairingCode = it.filter { ch -> ch.isLetterOrDigit() }.take(16) },
-            label = { Text("Pairing code") },
+            label = { Text(stringResource(R.string.pairing_code)) },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 imeAction = ImeAction.Done
@@ -119,12 +136,15 @@ fun PairingScreen(
                 )
             },
             enabled = pairingCode.length >= 6 && uiState != PairingUiState.Loading,
-            modifier = Modifier.fillMaxWidth()
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
         ) {
             if (uiState is PairingUiState.Loading) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
             }
-            Text("Pair device")
+            Text(stringResource(R.string.pair_device))
         }
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -134,7 +154,7 @@ fun PairingScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Use mock backend", modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.use_mock), modifier = Modifier.weight(1f))
             Switch(checked = useMock, onCheckedChange = { useMock = it })
         }
 
@@ -148,7 +168,7 @@ fun PairingScreen(
             OutlinedTextField(
                 value = customBaseUrl,
                 onValueChange = { customBaseUrl = it },
-                label = { Text("Custom base URL (optional)") },
+                label = { Text(stringResource(R.string.base_url)) },
                 placeholder = { Text("http://10.0.2.2:8000") },
                 singleLine = true,
                 modifier = Modifier

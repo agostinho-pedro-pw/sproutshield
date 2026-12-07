@@ -25,6 +25,7 @@ import com.sproutshield.child.ui.home.HomeScreen
 import com.sproutshield.child.ui.pairing.PairingScreen
 import com.sproutshield.child.ui.pairing.PairingViewModel
 import com.sproutshield.child.ui.theme.SproutShieldTheme
+import com.sproutshield.child.ui.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -105,6 +106,8 @@ private fun SproutShieldApp(
 ) {
     var showHome by remember { mutableStateOf(startPaired) }
 
+    var showWelcome by remember { mutableStateOf(!startPaired) }
+
     if (showHome) {
         HomeScreen(
             blockedPackage = blockedPackage,
@@ -113,8 +116,11 @@ private fun SproutShieldApp(
                 showHome = false
             }
         )
+    } else if (showWelcome) {
+        WelcomeScreen(onStart = { showWelcome = false })
     } else {
         PairingScreen(
+            onBack = { showWelcome = true },
             viewModel = pairingViewModel,
             onPaired = {
                 showHome = true

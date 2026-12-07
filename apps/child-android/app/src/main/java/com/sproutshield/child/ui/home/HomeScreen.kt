@@ -33,6 +33,19 @@ import com.sproutshield.child.service.SproutWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import com.sproutshield.child.R
 
 /**
  * Home screen shown after pairing.
@@ -139,99 +152,104 @@ fun HomeScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "SproutShield",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Text(
-            text = "This device is protected by SproutShield.",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 16.dp, bottom = 32.dp)
-        )
-
-        blockedPackage?.let {
-            Text(
-                text = "\u26a0 $it is blocked by your parent.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+        Column {
+            Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.overview), style = MaterialTheme.typography.headlineLarge)
         }
 
-        Button(
-            onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-            modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            Text("Open accessibility settings")
-        }
-
-        Button(
-            onClick = ::manualSync,
-            enabled = !isSyncing,
-            modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            if (isSyncing) {
-                CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+        SectionCard(stringResource(R.string.status_title)) {
+            Text(stringResource(R.string.status_body))
+            blockedPackage?.let {
+                Text(
+                    text = "\u26a0 $it is blocked by your parent.",
+                    color = MaterialTheme.colorScheme.error
+                )
             }
-            Text("Sync now")
         }
 
-        Button(
-            onClick = ::sendTestAlert,
-            modifier = Modifier.padding(bottom = 8.dp)
+        SectionCard(stringResource(R.string.protection_title)) {
+            WideButton(
+                text = stringResource(R.string.open_accessibility),
+                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            )
+            WideButton(
+                text = stringResource(R.string.sync_now),
+                onClick = ::manualSync,
+                enabled = !isSyncing,
+                loading = isSyncing
+            )
+            WideButton(text = stringResource(R.string.send_test_alert), onClick = ::sendTestAlert)
+            syncStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        SectionCard(stringResource(R.string.analysis_title)) {
+            modelStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            OutlinedTextField(
+                value = testMessage,
+                onValueChange = { testMessage = it },
+                label = { Text(stringResource(R.string.test_message)) },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            WideButton(
+                text = stringResource(R.string.analyse_message),
+                onClick = ::analyzeTestMessage,
+                enabled = !isAnalyzing,
+                loading = isAnalyzing
+            )
+            riskStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(stringResource(R.string.sign_out))
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Send test alert")
+            Text(title, fontWeight = FontWeight.Bold)
+            content()
         }
+    }
+}
 
-        modelStatus?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(vertical = 8.dp)
+@Composable
+private fun WideButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(18.dp),
+                strokeWidth = 2.dp
             )
         }
-
-        OutlinedTextField(
-            value = testMessage,
-            onValueChange = { testMessage = it },
-            label = { Text("Test message") },
-            modifier = Modifier.padding(vertical = 8.dp)
-        )
-
-        Button(
-            onClick = ::analyzeTestMessage,
-            enabled = !isAnalyzing,
-            modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            if (isAnalyzing) {
-                CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-            }
-            Text("Analyse message")
-        }
-
-        riskStatus?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        }
-
-        syncStatus?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(vertical = 12.dp)
-            )
-        }
-
-        Button(onClick = onSignOut) {
-            Text("Sign out / unpair")
-        }
+        Text(text)
     }
 }
